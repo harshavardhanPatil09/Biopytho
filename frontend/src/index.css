@@ -1,0 +1,139 @@
+@import "tailwindcss";
+
+@theme {
+  /* ── Primary Palette ── */
+  --color-surface-tint: #156a59;
+  --color-outline: #6f7975;
+  --color-on-primary-fixed: #002019;
+  --color-error-container: #ffdad6;
+  --color-surface-variant: #d9e3f1;
+  --color-on-background: #121d26;
+  --color-on-primary-fixed-variant: #005142;
+  --color-on-primary-container: #a0edd6;
+  --color-surface-container-low: #edf4ff;
+  --color-error: #ba1a1a;
+  --color-on-tertiary-fixed-variant: #005137;
+  --color-on-error-container: #93000a;
+  --color-on-secondary-fixed: #001f2a;
+  --color-secondary: #006685;
+  --color-primary-fixed-dim: #89d5bf;
+  --color-tertiary-fixed: #52febc;
+  --color-on-secondary-container: #005975;
+  --color-primary: #005545;
+  --color-on-error: #ffffff;
+  --color-surface-container-highest: #d9e3f1;
+  --color-on-secondary: #ffffff;
+  --color-background: #f7f9ff;
+  --color-surface-bright: #f7f9ff;
+  --color-on-surface: #121d26;
+  --color-tertiary-fixed-dim: #23e1a1;
+  --color-surface-dim: #d1dbe8;
+  --color-surface: #f7f9ff;
+  --color-inverse-primary: #89d5bf;
+  --color-primary-container: #1b6e5c;
+  --color-inverse-on-surface: #e8f2ff;
+  --color-on-surface-variant: #3f4945;
+  --color-secondary-container: #6fd2fe;
+  --color-tertiary-container: #00704e;
+  --color-tertiary: #00553a;
+  --color-on-tertiary-container: #4cf9b8;
+  --color-surface-container: #e4effd;
+  --color-on-secondary-fixed-variant: #004d65;
+  --color-on-tertiary-fixed: #002114;
+  --color-on-tertiary: #ffffff;
+  --color-surface-container-lowest: #ffffff;
+  --color-secondary-fixed: #bfe9ff;
+  --color-secondary-fixed-dim: #6fd2fe;
+  --color-on-primary: #ffffff;
+  --color-primary-fixed: #a4f2db;
+  --color-inverse-surface: #27313c;
+  --color-surface-container-high: #dfe9f7;
+  --color-outline-variant: #bec9c4;
+
+  /* ── Accent Colors ── */
+  --color-mint-pop: #2EE6A6;
+  --color-sky-blue: #5BC0EB;
+  --color-graphite: #1F2933;
+
+  /* ── Sidebar ── */
+  --color-sidebar-bg: rgba(4, 47, 39, 0.92);
+}
+
+@layer base {
+  body {
+    font-family: 'Roboto', sans-serif;
+    background: var(--color-background);
+    color: var(--color-on-surface);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+  ::selection {
+    background: var(--color-primary-fixed);
+    color: var(--color-on-primary-fixed);
+  }
+  .material-symbols-outlined {
+    font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+  }
+}
+
+@layer utilities {
+  /* ── Flat UI Effects ── */
+  .panel-flat {
+    background: #ffffff;
+    border: 1px solid #e2e8f0; /* slate-200 */
+    border-radius: 0.75rem; /* rounded-xl */
+    box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.05); /* shadow-sm */
+  }
+
+  .panel-flat-interactive {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 0.75rem;
+    box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.05);
+    transition: all 0.2s ease;
+  }
+  .panel-flat-interactive:hover {
+    border-color: #cbd5e1; /* slate-300 */
+    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1); /* shadow-md */
+  }
+
+  /* ── Crisp Buttons ── */
+  .btn-flat {
+    transition: all 0.2s ease;
+  }
+  .btn-flat:active {
+    transform: scale(0.98);
+  }
+
+  /* ── Table Row Interaction ── */
+  .table-row-flat {
+    transition: background-color 0.15s ease;
+  }
+  .table-row-flat:hover {
+    background-color: #f8fafc; /* slate-50 */
+  }
+
+  /* ── Scrollbar Hide ── */
+  .hide-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+  .hide-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+}
+
+/* ── Minimal Keyframe Animations ── */
+@keyframes fade-in {
+  from { opacity: 0; transform: translateY(5px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.animate-fade-in {
+  animation: fade-in 0.4s ease-out forwards;
+}
+
+@keyframes pulse-subtle {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.85; }
+}
