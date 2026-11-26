@@ -37,8 +37,22 @@ export default function LoginPage() {
       }
       navigate('/dashboard');
     } catch (err) {
-      const detail = err.response?.data?.detail;
-      setError(typeof detail === 'string' ? detail : 'Authentication failed. Please check credentials.');
+      if (err.code === 'ECONNABORTED') {
+        setError('Request timed out while contacting the API server. Please try again.');
+      } else if (!err.response) {
+        setError(
+          'Unable to reach the API server. Verify the backend is running, the tunnel is active, and CORS allows this origin.'
+        );
+      } else {
+        const detail = err.response.data?.detail;
+        if (typeof detail === 'string' && detail.trim()) {
+          setError(detail);
+        } else if (Array.isArray(detail) && detail.length > 0) {
+          setError(detail.map((item) => item?.msg || JSON.stringify(item)).join('; '));
+        } else {
+          setError(`Authentication failed (HTTP ${err.response.status}).`);
+        }
+      }
     } finally {
       setLoading(false);
     }

@@ -1,15 +1,17 @@
 import axios from "axios";
 
-const envApiUrl = import.meta.env.VITE_API_URL?.trim();
+const envApiUrl = import.meta.env.VITE_API_URL?.trim().replace(/\/+$/, "");
 if (import.meta.env.PROD && !envApiUrl) {
   throw new Error("VITE_API_URL must be configured for production builds.");
 }
 
 const resolvedBaseUrl = envApiUrl || "http://localhost:8000/api";
+const isNgrokOrigin = /ngrok(-free)?\.(app|dev|io)/i.test(resolvedBaseUrl);
 
 const api = axios.create({
   baseURL: resolvedBaseUrl,
   timeout: 30000,
+  headers: isNgrokOrigin ? { "ngrok-skip-browser-warning": "true" } : undefined,
 });
 
 api.interceptors.request.use((config) => {

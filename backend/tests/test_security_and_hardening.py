@@ -275,6 +275,40 @@ class TestSecurityAndHardening(unittest.TestCase):
             except OSError:
                 pass
 
+    def test_vercel_cors_preflight_and_login_flow(self):
+        auth_rate_limiter.reset()
+        vercel_origin = "https://biopytho-9oigsesgo-harshavardhan-patils-projects.vercel.app"
+
+        # Preflight OPTIONS with ngrok-skip-browser-warning + Authorization + Content-Type
+        preflight = self.client.options(
+            "/api/auth/login",
+            headers={
+                "Origin": vercel_origin,
+                "Access-Control-Request-Method": "POST",
+                "Access-Control-Request-Headers": "content-type,authorization,ngrok-skip-browser-warning",
+            },
+        )
+        self.assertEqual(preflight.status_code, 200)
+        self.assertEqual(preflight.headers.get("access-control-allow-origin"), vercel_origin)
+        self.assertEqual(preflight.headers.get("access-control-allow-credentials"), "true")
+
+        # Actual POST /api/auth/login + GET /api/auth/me from Vercel origin
+        login_res = self.client.post(
+            "/api/auth/login",
+            json={"username": "res1@test.com", "password": "UserPass123"},
+            headers={"Origin": vercel_origin},
+        )
+        self.assertEqual(login_res.status_code, 200)
+        self.assertEqual(login_res.headers.get("access-control-allow-origin"), vercel_origin)
+        token = login_res.json()["access_token"]
+
+        me_res = self.client.get(
+            "/api/auth/me",
+            headers={"Origin": vercel_origin, "Authorization": f"Bearer {token}"},
+        )
+        self.assertEqual(me_res.status_code, 200)
+        self.assertEqual(me_res.json()["username"], "res1@test.com")
+
 
 if __name__ == "__main__":
     unittest.main()
