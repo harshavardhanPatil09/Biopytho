@@ -20,7 +20,6 @@ A full-stack **phytotoxicity testing, bioassay batch management, and analytical 
 
 ## Visual Overview (UI Screenshots)
 
-The frontend uses a **60 / 30 / 10** editorial laboratory palette — **Sage (`#9CAF88`)**, **Off-White (`#F7F5EF`)**, and **Tomato Red (`#E8412C`)** — paired with **Instrument Serif**, **DM Sans**, and **DM Mono** (`tabular-nums`).
 
 ### 1. Authentication & Specimen Entry (`/` — Login & Registration)
 ![BioPhyto Login Screen](docs/screenshots/login.png)
