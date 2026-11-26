@@ -15,7 +15,7 @@ from schemas import (
     ChemicalCreate,
     ChemicalOut,
 )
-from services.excel_parser import parse_excel, validate_upload_metadata
+from services.excel_parser import parse_excel, validate_upload_metadata, validate_excel_signature
 
 router = APIRouter()
 
@@ -180,14 +180,32 @@ async def upload_excel(
 ):
     await get_authorized_batch(batch_id, db, current_user)
 
-    contents = await file.read()
+    max_bytes = settings.max_upload_size_bytes
+    chunks: list[bytes] = []
+    total_size = 0
+    chunk_size = 64 * 1024
+    while True:
+        chunk = await file.read(chunk_size)
+        if not chunk:
+            break
+        total_size += len(chunk)
+        if total_size > max_bytes:
+            max_mb = max_bytes / (1024 * 1024)
+            raise HTTPException(
+                status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+                detail=f"File exceeds maximum allowed size of {max_mb:.1f} MB.",
+            )
+        chunks.append(chunk)
+
+    contents = b"".join(chunks)
     try:
         validate_upload_metadata(
             filename=file.filename,
             content_type=file.content_type,
             size_bytes=len(contents),
-            max_bytes=settings.max_upload_size_bytes,
+            max_bytes=max_bytes,
         )
+        validate_excel_signature(contents, filename=file.filename)
         records = parse_excel(contents)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))

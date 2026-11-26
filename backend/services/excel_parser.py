@@ -9,6 +9,21 @@ ALLOWED_MIME_TYPES = {
     "application/octet-stream",
     "",
 }
+XLSX_MAGIC = b"PK\x03\x04"
+XLS_MAGIC = b"\xd0\xcf\x11\xe0"
+
+
+def validate_excel_signature(file_bytes: bytes, filename: Optional[str] = None) -> None:
+    if len(file_bytes) < 4:
+        raise ValueError("Uploaded Excel file is empty or corrupted.")
+    header = file_bytes[:4]
+    lower_name = (filename or "").lower()
+    if lower_name.endswith(".xlsx") and header != XLSX_MAGIC:
+        raise ValueError("File content does not match a valid .xlsx Excel workbook.")
+    if lower_name.endswith(".xls") and header != XLS_MAGIC:
+        raise ValueError("File content does not match a valid .xls Excel workbook.")
+    if header not in (XLSX_MAGIC, XLS_MAGIC):
+        raise ValueError("Unsupported file signature. Please upload a valid .xlsx or .xls Excel file.")
 
 
 def validate_upload_metadata(filename: Optional[str], content_type: Optional[str], size_bytes: int, max_bytes: int) -> None:
@@ -32,10 +47,12 @@ def parse_excel(file_bytes: bytes) -> list[dict]:
     if not file_bytes:
         raise ValueError("Uploaded Excel file is empty.")
 
+    validate_excel_signature(file_bytes)
+
     try:
         df = pd.read_excel(BytesIO(file_bytes), engine="openpyxl")
-    except Exception as exc:
-        raise ValueError(f"Malformed or unreadable Excel file: {exc}")
+    except Exception:
+        raise ValueError("Malformed or unreadable Excel workbook. Ensure the file is a valid .xlsx spreadsheet.")
 
     if df.empty:
         raise ValueError("Excel file contains no data rows.")

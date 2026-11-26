@@ -1,7 +1,12 @@
 import axios from "axios";
 
+const resolvedBaseUrl =
+  import.meta.env.VITE_API_URL?.trim() ||
+  (import.meta.env.DEV ? "http://localhost:8000/api" : "/api");
+
 const api = axios.create({
-  baseURL: import.meta.env.VITE_API_URL || "http://localhost:8000/api",
+  baseURL: resolvedBaseUrl,
+  timeout: 30000,
 });
 
 api.interceptors.request.use((config) => {

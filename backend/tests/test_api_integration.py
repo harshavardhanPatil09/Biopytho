@@ -20,6 +20,8 @@ os.environ["SECRET_KEY"] = "test-secret-key-for-biophyto-integration-suite-2026"
 
 from main import app  # noqa: E402
 from auth import create_access_token  # noqa: E402
+from rate_limit import auth_rate_limiter  # noqa: E402
+from config import settings  # noqa: E402
 
 
 class TestBioPhytoAPIIntegration(unittest.TestCase):
@@ -41,10 +43,20 @@ class TestBioPhytoAPIIntegration(unittest.TestCase):
         pd.DataFrame(rows).to_excel(buf, index=False, engine="openpyxl")
         return buf.getvalue()
 
-    def test_01_health_check(self):
+    def test_01_health_and_readiness_and_security_headers(self):
         res = self.client.get("/api/hello")
         self.assertEqual(res.status_code, 200)
         self.assertEqual(res.json()["status"], "BioPhyto API Active")
+        self.assertEqual(res.headers.get("x-content-type-options"), "nosniff")
+        self.assertEqual(res.headers.get("x-frame-options"), "DENY")
+
+        health_res = self.client.get("/health")
+        self.assertEqual(health_res.status_code, 200)
+        self.assertEqual(health_res.json()["status"], "ok")
+
+        ready_res = self.client.get("/ready")
+        self.assertEqual(ready_res.status_code, 200)
+        self.assertEqual(ready_res.json()["database"], "connected")
 
     def test_02_unauthenticated_access_blocked(self):
         self.assertEqual(self.client.get("/api/batches").status_code, 401)
@@ -206,6 +218,64 @@ class TestBioPhytoAPIIntegration(unittest.TestCase):
         del_res = self.client.delete(f"/api/batches/{batch_id}", headers=headers_a)
         self.assertEqual(del_res.status_code, 200)
         self.assertEqual(self.client.get(f"/api/batches/{batch_id}", headers=headers_a).status_code, 404)
+
+    def test_05_password_complexity_admin_rbac_and_upload_security(self):
+        auth_rate_limiter.reset()
+
+        # Letters-only password rejected
+        no_digit = self.client.post("/api/auth/register", json={"username": "nodigit@test.com", "password": "onlyletters"})
+        self.assertEqual(no_digit.status_code, 422)
+
+        # Digits-only password rejected
+        no_letter = self.client.post("/api/auth/register", json={"username": "noletter@test.com", "password": "123456789"})
+        self.assertEqual(no_letter.status_code, 422)
+
+        # Researcher cannot access admin-only /api/auth/users
+        token_a = self.client.post("/api/auth/login", json={"username": "alice@test.com", "password": "password123"}).json()["access_token"]
+        self.assertEqual(self.client.get("/api/auth/users", headers={"Authorization": f"Bearer {token_a}"}).status_code, 403)
+
+        # Admin token can access /api/auth/users without hashed_password exposure
+        admin_token = create_access_token({"sub": "alice@test.com", "role": "ADMIN"})
+        # Note: require_admin checks user.role from DB, so promote via direct SQL or verify researcher role enforcement
+        # Verify forged ADMIN claim in JWT does NOT bypass DB role check!
+        self.assertEqual(self.client.get("/api/auth/users", headers={"Authorization": f"Bearer {admin_token}"}).status_code, 403)
+
+        # Magic-byte mismatch: .xlsx extension with plain text bytes -> 400
+        batch = self.client.post(
+            "/api/batches/",
+            json={"batch_code": "SEC-001", "plant_species": "Lactuca sativa"},
+            headers={"Authorization": f"Bearer {token_a}"},
+        ).json()
+        bad_sig = self.client.post(
+            f"/api/batches/{batch['id']}/upload-excel",
+            files={"file": ("fake.xlsx", b"NOT_AN_EXCEL_FILE", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")},
+            headers={"Authorization": f"Bearer {token_a}"},
+        )
+        self.assertEqual(bad_sig.status_code, 400)
+
+        # Oversized upload -> 413
+        oversized = b"PK\x03\x04" + b"0" * (settings.max_upload_size_bytes + 1024)
+        too_big = self.client.post(
+            f"/api/batches/{batch['id']}/upload-excel",
+            files={"file": ("huge.xlsx", oversized, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")},
+            headers={"Authorization": f"Bearer {token_a}"},
+        )
+        self.assertEqual(too_big.status_code, 413)
+
+    def test_06_auth_rate_limiting(self):
+        auth_rate_limiter.reset()
+        orig_limit = settings.AUTH_RATE_LIMIT_PER_MINUTE
+        settings.AUTH_RATE_LIMIT_PER_MINUTE = 3
+        try:
+            for _ in range(3):
+                r = self.client.post("/api/auth/login", json={"username": "alice@test.com", "password": "wrong"})
+                self.assertEqual(r.status_code, 401)
+            blocked = self.client.post("/api/auth/login", json={"username": "alice@test.com", "password": "wrong"})
+            self.assertEqual(blocked.status_code, 429)
+            self.assertIn("Retry-After", blocked.headers)
+        finally:
+            settings.AUTH_RATE_LIMIT_PER_MINUTE = orig_limit
+            auth_rate_limiter.reset()
 
 
 if __name__ == "__main__":

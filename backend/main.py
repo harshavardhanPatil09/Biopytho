@@ -1,10 +1,13 @@
 import logging
 from contextlib import asynccontextmanager
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, Request, Depends
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
+from starlette.middleware.base import BaseHTTPMiddleware
 from config import settings
-from database import run_migrations
+from database import run_migrations, get_db
 from routers import auth, batches, analysis
 
 logging.basicConfig(
@@ -14,10 +17,21 @@ logging.basicConfig(
 logger = logging.getLogger("biophyto")
 
 
+class SecurityHeadersMiddleware(BaseHTTPMiddleware):
+    async def dispatch(self, request: Request, call_next):
+        response = await call_next(request)
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        response.headers.setdefault("X-Frame-Options", "DENY")
+        response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+        response.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+        return response
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    settings.validate_startup()
     await run_migrations()
-    logger.info("Database initialized and migrations verified.")
+    logger.info("BioPhyto API started (environment=%s).", settings.ENVIRONMENT)
     yield
 
 
@@ -25,8 +39,12 @@ app = FastAPI(
     title="BioPhyto Analytics API",
     version="2.6.0",
     lifespan=lifespan,
+    docs_url=None if settings.is_production else "/docs",
+    redoc_url=None if settings.is_production else "/redoc",
+    openapi_url=None if settings.is_production else "/openapi.json",
 )
 
+app.add_middleware(SecurityHeadersMiddleware)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origins_list,
@@ -50,6 +68,24 @@ app.include_router(batches.router, prefix="/api/batches", tags=["Batches"])
 app.include_router(analysis.router, prefix="/api/analysis", tags=["Analysis"])
 
 
-@app.get("/api/hello")
+@app.get("/health", tags=["Health"])
+async def health():
+    return {"status": "ok", "environment": settings.ENVIRONMENT, "version": "2.6.0"}
+
+
+@app.get("/ready", tags=["Health"])
+async def readiness(db: AsyncSession = Depends(get_db)):
+    try:
+        await db.execute(text("SELECT 1"))
+        return {"status": "ready", "database": "connected"}
+    except Exception:
+        logger.exception("Database readiness check failed")
+        return JSONResponse(
+            status_code=503,
+            content={"status": "not_ready", "database": "unavailable"},
+        )
+
+
+@app.get("/api/hello", tags=["Health"])
 async def status():
     return {"status": "BioPhyto API Active", "version": "2.6.0"}

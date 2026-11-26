@@ -1,0 +1,31 @@
+databases:
+  - name: biophyto-db
+    databaseName: biophyto
+    user: biophyto
+    plan: free
+
+services:
+  - type: web
+    name: biophyto-api
+    runtime: python
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: alembic upgrade head && uvicorn main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /ready
+    envVars:
+      - key: ENVIRONMENT
+        value: production
+      - key: SECRET_KEY
+        generateValue: true
+      - key: DATABASE_URL
+        fromDatabase:
+          name: biophyto-db
+          property: connectionString
+      - key: CORS_ORIGINS
+        sync: false
+      - key: ACCESS_TOKEN_EXPIRE_MINUTES
+        value: "60"
+      - key: MAX_UPLOAD_SIZE_MB
+        value: "5"
+      - key: AUTH_RATE_LIMIT_PER_MINUTE
+        value: "15"

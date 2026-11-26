@@ -3,15 +3,27 @@ from sqlalchemy.orm import DeclarativeBase
 from sqlalchemy import event, text
 from config import settings
 
-DATABASE_URL = settings.DATABASE_URL
+DATABASE_URL = settings.async_database_url
+IS_SQLITE = "sqlite" in DATABASE_URL.lower()
 
-engine = create_async_engine(
-    DATABASE_URL,
-    echo=False,
-    connect_args={"timeout": 15} if "sqlite" in DATABASE_URL else {},
-)
+_engine_kwargs = {
+    "echo": False,
+}
+if IS_SQLITE:
+    _engine_kwargs["connect_args"] = {"timeout": 15}
+else:
+    _engine_kwargs.update(
+        {
+            "pool_pre_ping": True,
+            "pool_size": 5,
+            "max_overflow": 10,
+            "pool_recycle": 1800,
+        }
+    )
 
-if "sqlite" in DATABASE_URL:
+engine = create_async_engine(DATABASE_URL, **_engine_kwargs)
+
+if IS_SQLITE:
     @event.listens_for(engine.sync_engine, "connect")
     def _set_sqlite_pragma(dbapi_connection, connection_record):
         cursor = dbapi_connection.cursor()
@@ -33,11 +45,11 @@ async def get_db():
 
 
 async def run_migrations():
-    """Safely create tables and add missing columns/indexes without destroying existing data."""
+    """Safely initialize schema and add missing columns/indexes without destroying existing data."""
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
 
-        if "sqlite" in DATABASE_URL:
+        if IS_SQLITE:
             async def _existing_cols(table_name: str) -> set[str]:
                 res = await conn.execute(text(f"PRAGMA table_info({table_name})"))
                 return {row[1] for row in res.fetchall()}
@@ -74,7 +86,6 @@ async def run_migrations():
                 "WHERE user_id IS NULL"
             ))
 
-            # Ensure helpful indexes exist
             await conn.execute(text("CREATE INDEX IF NOT EXISTS ix_batches_user_id ON batches (user_id)"))
             await conn.execute(text("CREATE INDEX IF NOT EXISTS ix_batches_start_date ON batches (start_date)"))
             await conn.execute(text("CREATE INDEX IF NOT EXISTS ix_trial_data_batch_id ON trial_data (batch_id)"))

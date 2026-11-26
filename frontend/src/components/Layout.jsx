@@ -92,7 +92,7 @@ export default function Layout({ children }) {
             Workspace
           </div>
           <nav className="flex flex-col gap-1">
-            {navItems.map(({ href, icon: Icon, label }) => {
+            {navItems.map(({ href, icon, label }) => {
               const active = isActive(href);
               return (
                 <Link
@@ -107,11 +107,11 @@ export default function Layout({ children }) {
                     }
                   `}
                 >
-                  <Icon
-                    size={16}
-                    strokeWidth={1.5}
-                    className={active ? 'text-white' : 'text-white/65'}
-                  />
+                  {React.createElement(icon, {
+                    size: 16,
+                    strokeWidth: 1.5,
+                    className: active ? 'text-white' : 'text-white/65',
+                  })}
                   <span>{label}</span>
                 </Link>
               );
@@ -236,9 +236,9 @@ export default function Layout({ children }) {
                 <span className="font-medium text-[#9CAF88]">{roleLabel}</span>
               </div>
               <div className="flex justify-between py-2 border-b border-[#D6D9D2]">
-                <span className="text-[#737E6D]">API endpoint</span>
+                <span className="text-[#737E6D]">API mode</span>
                 <span className="font-mono text-[12px] text-[#4A5244]">
-                  {import.meta.env.VITE_API_URL || 'http://localhost:8000/api'}
+                  {import.meta.env.VITE_API_URL || (import.meta.env.DEV ? 'Development' : 'Configured')}
                 </span>
               </div>
             </div>

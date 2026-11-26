@@ -320,7 +320,7 @@ export default function BatchDetailPage() {
 
       {/* ── Tab Switcher ── */}
       <div className="inline-flex p-1 bg-[#EDEEE9] border border-[#D6D9D2] rounded-lg gap-1">
-        {tabs.map(({ key, label, icon: Icon }) => {
+        {tabs.map(({ key, label, icon }) => {
           const active = activeTab === key;
           return (
             <button
@@ -333,7 +333,11 @@ export default function BatchDetailPage() {
                   : 'text-[#737E6D] hover:text-[#1F2419]'
               }`}
             >
-              <Icon size={14} strokeWidth={1.5} className={active ? 'text-[#E8412C]' : ''} />
+              {React.createElement(icon, {
+                size: 14,
+                strokeWidth: 1.5,
+                className: active ? 'text-[#E8412C]' : '',
+              })}
               <span>{label}</span>
             </button>
           );

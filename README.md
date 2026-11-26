@@ -346,7 +346,12 @@ npm run dev
 
 - **Frontend URL**: `http://localhost:5173`
 
-### 4. Production Build & Docker Compose
+### 4. Production Build, Vercel/Render & Docker Compose
+
+For complete production deployment instructions (**Vercel** frontend, **Render** backend, **Managed PostgreSQL**, **Alembic migrations**, and initial admin provisioning via `create_admin.py`), see:
+- **[DEPLOYMENT.md](DEPLOYMENT.md)**
+- **[SECURITY.md](SECURITY.md)**
+- **[PRODUCTION_AUDIT.md](PRODUCTION_AUDIT.md)**
 
 ```powershell
 # Frontend production bundle

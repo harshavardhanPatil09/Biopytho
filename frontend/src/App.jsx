@@ -1,21 +1,41 @@
+import { Suspense, lazy } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import Layout from './components/Layout';
 import LoginPage from './pages/LoginPage';
-import DashboardPage from './pages/DashboardPage';
-import BatchesPage from './pages/BatchesPage';
-import CreateBatchPage from './pages/CreateBatchPage';
-import BatchDetailPage from './pages/BatchDetailPage';
-import ReportsPage from './pages/ReportsPage';
 import './App.css';
+
+const DashboardPage = lazy(() => import('./pages/DashboardPage'));
+const BatchesPage = lazy(() => import('./pages/BatchesPage'));
+const CreateBatchPage = lazy(() => import('./pages/CreateBatchPage'));
+const BatchDetailPage = lazy(() => import('./pages/BatchDetailPage'));
+const ReportsPage = lazy(() => import('./pages/ReportsPage'));
+
+function PageLoader() {
+  return (
+    <div className="flex items-center justify-center min-h-[60vh] text-[14px] text-[#737E6D]">
+      Loading workspace...
+    </div>
+  );
+}
 
 function ProtectedRoute({ children }) {
   const { user, loading } = useAuth();
 
-  if (loading) return <div className="flex items-center justify-center min-h-screen">Loading...</div>;
-  if (!user) return <Navigate to="/" />;
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center min-h-screen bg-[#F7F5EF] text-[14px] text-[#737E6D]">
+        Verifying session...
+      </div>
+    );
+  }
+  if (!user) return <Navigate to="/" replace />;
 
-  return <Layout>{children}</Layout>;
+  return (
+    <Layout>
+      <Suspense fallback={<PageLoader />}>{children}</Suspense>
+    </Layout>
+  );
 }
 
 function App() {
@@ -64,7 +84,7 @@ function App() {
               </ProtectedRoute>
             }
           />
-          <Route path="*" element={<Navigate to="/dashboard" />} />
+          <Route path="*" element={<Navigate to="/dashboard" replace />} />
         </Routes>
       </AuthProvider>
     </Router>

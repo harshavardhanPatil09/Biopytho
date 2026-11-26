@@ -1,12 +1,20 @@
+"""Development-only sample data seeder. Refuses to run in production."""
 import asyncio
 from datetime import date
 from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession, async_sessionmaker
+from config import settings
 from database import DATABASE_URL, Base
 from models import User, Batch, TrialData, ChemicalAnalysis, FinalReport
 from auth import hash_password
 
 
 async def seed():
+    if settings.is_production:
+        raise RuntimeError(
+            "seed.py is for local development only and cannot run in production. "
+            "Use create_admin.py to provision an administrator securely."
+        )
+
     engine = create_async_engine(DATABASE_URL)
     async_session = async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
 
@@ -18,13 +26,27 @@ async def seed():
         existing = await db.execute(select(User))
         if existing.scalars().first():
             print("Database already seeded. Skipping.")
+            await engine.dispose()
             return
 
         admin = User(username="admin@biophyto.test", hashed_password=hash_password("password123"), role="ADMIN")
         db.add(admin)
+        await db.flush()
 
-        batch1 = Batch(batch_code="PHY-2024-09", plant_species="Lactuca sativa", start_date=date(2024, 9, 1), status="SAFE")
-        batch2 = Batch(batch_code="PHY-X9", plant_species="Brassica rapa", start_date=date(2024, 10, 15), status="TOXIC")
+        batch1 = Batch(
+            batch_code="PHY-2024-09",
+            plant_species="Lactuca sativa",
+            start_date=date(2024, 9, 1),
+            status="SAFE",
+            user_id=admin.id,
+        )
+        batch2 = Batch(
+            batch_code="PHY-X9",
+            plant_species="Brassica rapa",
+            start_date=date(2024, 10, 15),
+            status="TOXIC",
+            user_id=admin.id,
+        )
         db.add_all([batch1, batch2])
         await db.flush()
 
@@ -47,7 +69,7 @@ async def seed():
         db.add_all([report1, report2])
 
         await db.commit()
-        print("Database seeded successfully!")
+        print("Development database seeded successfully.")
 
     await engine.dispose()
 

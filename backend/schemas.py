@@ -33,6 +33,13 @@ class RegisterRequest(BaseModel):
             raise ValueError("Username must be at least 3 characters")
         return cleaned
 
+    @field_validator("password")
+    @classmethod
+    def validate_password_strength(cls, v: str) -> str:
+        if not any(ch.isalpha() for ch in v) or not any(ch.isdigit() for ch in v):
+            raise ValueError("Password must contain at least one letter and one number")
+        return v
+
 
 class UserOut(BaseModel):
     id: int
@@ -72,6 +79,13 @@ class BatchUpdate(BaseModel):
         if not cleaned:
             raise ValueError("Field cannot be blank")
         return cleaned
+
+    @field_validator("status")
+    @classmethod
+    def validate_status(cls, v: Optional[str]) -> Optional[str]:
+        if v is not None and v not in {"PENDING", "SAFE", "MARGINAL", "TOXIC"}:
+            raise ValueError("Invalid batch status")
+        return v
 
 
 class BatchOut(BaseModel):
