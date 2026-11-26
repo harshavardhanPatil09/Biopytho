@@ -3,8 +3,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 from database import get_db
 from models import User
-from schemas import Token, LoginRequest, UserOut
-from auth import verify_password, hash_password, create_access_token
+from schemas import Token, LoginRequest, RegisterRequest, UserOut
+from auth import verify_password, hash_password, create_access_token, get_current_user
 
 router = APIRouter()
 
@@ -15,19 +15,29 @@ async def login(request: LoginRequest, db: AsyncSession = Depends(get_db)):
     user = result.scalar_one_or_none()
 
     if not user or not verify_password(request.password, user.hashed_password):
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid credentials")
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid username or password",
+        )
 
     token = create_access_token(data={"sub": user.username, "role": user.role})
     return {"access_token": token, "token_type": "bearer"}
 
 
-@router.post("/register", response_model=UserOut)
-async def register(request: LoginRequest, db: AsyncSession = Depends(get_db)):
+@router.post("/register", response_model=UserOut, status_code=status.HTTP_201_CREATED)
+async def register(request: RegisterRequest, db: AsyncSession = Depends(get_db)):
     existing = await db.execute(select(User).where(User.username == request.username))
     if existing.scalar_one_or_none():
-        raise HTTPException(status_code=400, detail="Username already exists")
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Username already exists",
+        )
 
-    user = User(username=request.username, hashed_password=hash_password(request.password), role="RESEARCHER")
+    user = User(
+        username=request.username,
+        hashed_password=hash_password(request.password),
+        role="RESEARCHER",
+    )
     db.add(user)
     await db.commit()
     await db.refresh(user)
@@ -35,7 +45,5 @@ async def register(request: LoginRequest, db: AsyncSession = Depends(get_db)):
 
 
 @router.get("/me", response_model=UserOut)
-async def me(db: AsyncSession = Depends(get_db), token: str = Depends(__import__("auth", fromlist=["oauth2_scheme"]).oauth2_scheme)):
-    from auth import get_current_user
-    user = await get_current_user(token, db)
-    return user
+async def me(current_user: User = Depends(get_current_user)):
+    return current_user

@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
-import { motion } from 'framer-motion';
+import { Sprout, Eye, EyeOff, ArrowRight, AlertCircle } from 'lucide-react';
+import loginHeroImg from '../assets/login-hero.jpg';
 
 export default function LoginPage() {
   const [username, setUsername] = useState('');
@@ -16,285 +17,198 @@ export default function LoginPage() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
-    setLoading(true);
 
+    const trimmedUser = username.trim();
+    if (trimmedUser.length < 3) {
+      setError('Username must be at least 3 characters.');
+      return;
+    }
+    if (mode === 'register' && password.length < 8) {
+      setError('Password must be at least 8 characters for new accounts.');
+      return;
+    }
+
+    setLoading(true);
     try {
       if (mode === 'login') {
-        await login(username, password);
+        await login(trimmedUser, password);
       } else {
-        await register(username, password);
+        await register(trimmedUser, password);
       }
       navigate('/dashboard');
     } catch (err) {
-      setError(err.response?.data?.detail || 'Authentication failed. Please check credentials.');
+      const detail = err.response?.data?.detail;
+      setError(typeof detail === 'string' ? detail : 'Authentication failed. Please check credentials.');
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="min-h-screen w-full">
-      {/* ── Global Header (Log In) ── */}
-      <header className="absolute top-0 w-full z-50 bg-white border-b border-slate-200">
-        <nav className="flex justify-between items-center px-4 lg:px-8 h-16 sm:h-20 w-full text-sm font-medium tracking-tight">
-          <div className="flex items-center gap-2">
-            <span className="text-xl lg:text-2xl font-bold tracking-tight text-slate-900">
-              BioPhyto <span className="font-normal text-slate-500 text-lg">Analytics</span>
-            </span>
-          </div>
-          <div className="hidden md:flex items-center gap-6">
-            <div className="flex items-center gap-2 text-slate-600">
-              <span className="material-symbols-outlined text-[20px]" style={{ fontVariationSettings: "'FILL' 1" }}>verified</span>
-              <span className="text-xs font-semibold">ISO 17025 Certified</span>
-            </div>
-            <div className="flex items-center gap-2 text-slate-600">
-              <span className="material-symbols-outlined text-[20px]">gavel</span>
-              <span className="text-xs font-semibold">GLP Compliant</span>
-            </div>
-            <div className="flex items-center gap-2 text-teal-700 font-bold">
-              <span className="material-symbols-outlined text-[20px]" style={{ fontVariationSettings: "'FILL' 1" }}>menu_book</span>
-              <span className="text-xs">OECD 208 Protocol</span>
-            </div>
-          </div>
-        </nav>
-      </header>
+    <div className="min-h-screen bg-[#F7F5EF] text-[#1F2419] grid grid-cols-1 lg:grid-cols-12">
+      {/* ── Left Panel: Botanical Specimen Exhibition (Sage 60%) ── */}
+      <section className="lg:col-span-6 bg-[#9CAF88] p-4 sm:p-6 lg:p-8 flex flex-col justify-between min-h-[420px] lg:min-h-screen">
+        <div className="relative flex-1 rounded-2xl overflow-hidden border border-white/25 bg-[#869B71] shadow-[0_20px_50px_rgba(31,36,25,0.14)] flex flex-col justify-between min-h-[380px]">
+          {/* Bespoke Botanical Studio Photograph */}
+          <img
+            src={loginHeroImg}
+            alt="Germinating seeds and fine roots in a glass petri dish"
+            className="absolute inset-0 w-full h-full object-cover object-center"
+          />
 
-      {/* ── Dual Panel Container ── */}
-      <main className="w-full min-h-screen grid grid-cols-1 lg:grid-cols-12 overflow-hidden">
+          {/* Subtle gradient scrims for crisp legibility */}
+          <div className="absolute inset-0 bg-gradient-to-b from-[#1F2419]/60 via-transparent to-[#1F2419]/95 pointer-events-none" />
 
-        {/* ── Left Panel: Brand Hero ── */}
-        <section className="lg:col-span-5 relative bg-[#1c5f4b] flex flex-col justify-between p-8 lg:p-16 xl:p-24 overflow-hidden pt-28 min-h-[50vh] lg:min-h-screen">
-          <motion.div
-            className="relative z-10"
-            initial={{ opacity: 0, y: 30 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.8 }}
-          >
-            {/* Logo Mark */}
-            <div className="flex items-center gap-3 mb-10 lg:mb-16">
-              <div className="w-10 h-10 bg-[#34d399] rounded text-teal-900 flex items-center justify-center">
-                <span className="material-symbols-outlined font-bold" style={{ fontVariationSettings: "'FILL' 1" }}>biotech</span>
+          {/* Top Specimen Header */}
+          <div className="relative z-10 p-6 sm:p-8 flex items-center justify-between">
+            <div className="flex items-center gap-2.5">
+              <div className="w-8 h-8 rounded-lg bg-[#F7F5EF]/95 flex items-center justify-center shadow-xs">
+                <Sprout size={17} strokeWidth={1.75} className="text-[#4E6B3F]" />
               </div>
-              <span className="text-2xl font-bold tracking-tight text-white">
+              <span className="text-[16px] font-semibold tracking-[-0.01em] text-white drop-shadow-xs">
                 BioPhyto
               </span>
             </div>
+          </div>
 
-            {/* Hero Text */}
-            <div className="space-y-6 lg:space-y-8">
-              <h1 className="text-3xl lg:text-5xl xl:text-[3.5rem] font-bold text-white leading-[1.1] tracking-tight">
-                Precision<br />
-                Analytics for<br />
-                <span className="text-[#34d399]">Phytotoxicity.</span>
+          {/* Bottom Editorial Caption */}
+          <div className="relative z-10 p-6 sm:p-8 pt-24 bg-gradient-to-t from-[#1F2419]/95 via-[#1F2419]/75 to-transparent">
+            <div className="max-w-md space-y-2.5">
+              <h1
+                className="text-[32px] sm:text-[38px] leading-[1.08] tracking-[-0.015em] text-[#FFFFFF] drop-shadow-sm"
+                style={{ fontFamily: "'Instrument Serif', Georgia, serif" }}
+              >
+                Phytotoxicity analysis with <span className="whitespace-nowrap">same-day</span> control precision.
               </h1>
-              <p className="text-emerald-50 text-lg max-w-md font-normal leading-snug">
-                Advanced algorithmic processing for environmental impact assessment and toxicological profiling.
+              <p className="text-[14px] text-[#F7F5EF]/95 leading-relaxed">
+                Quantify seed germination, root elongation, and treatment inhibition in one calibrated laboratory workbench.
               </p>
             </div>
-
-            {/* Feature List */}
-            <ul className="mt-10 lg:mt-12 space-y-6">
-              <li className="flex items-start gap-4">
-                <div className="mt-0.5 w-5 h-5 rounded-full bg-[#1c5f4b] border border-[#34d399] flex items-center justify-center">
-                  <span className="material-symbols-outlined text-[12px] text-[#34d399]" style={{ fontVariationSettings: "'FILL' 1" }}>check</span>
-                </div>
-                <div>
-                  <span className="block text-white font-semibold text-base mb-0.5">Phytotoxicity Analysis</span>
-                  <span className="text-emerald-50/70 text-sm font-normal">Automated morphological assessment of growth inhibition.</span>
-                </div>
-              </li>
-              <li className="flex items-start gap-4">
-                <div className="mt-0.5 w-5 h-5 rounded-full bg-[#1c5f4b] border border-[#34d399] flex items-center justify-center">
-                  <span className="material-symbols-outlined text-[12px] text-[#34d399]" style={{ fontVariationSettings: "'FILL' 1" }}>calculate</span>
-                </div>
-                <div>
-                  <span className="block text-white font-semibold text-base mb-0.5">GI % Calculation</span>
-                  <span className="text-emerald-50/70 text-sm font-normal">Real-time Germination Index modeling and statistical validation.</span>
-                </div>
-              </li>
-              <li className="flex items-start gap-4">
-                <div className="mt-0.5 w-5 h-5 rounded-full bg-[#1c5f4b] border border-[#34d399] flex items-center justify-center">
-                  <span className="material-symbols-outlined text-[12px] text-[#34d399]" style={{ fontVariationSettings: "'FILL' 1" }}>bar_chart</span>
-                </div>
-                <div>
-                  <span className="block text-white font-semibold text-base mb-0.5">Interactive Reporting</span>
-                  <span className="text-emerald-50/70 text-sm font-normal">Editorial-grade data visualization for laboratory publication.</span>
-                </div>
-              </li>
-            </ul>
-          </motion.div>
-
-          {/* Trust Footer */}
-          <div className="relative z-10 flex items-center gap-4 pt-10 border-t border-white/10 mt-10">
-            <div className="flex -space-x-2">
-              <div className="w-8 h-8 rounded-full border border-[#1c5f4b] bg-[#34d399] flex items-center justify-center text-[10px] font-bold text-teal-900">DR</div>
-              <div className="w-8 h-8 rounded-full border border-[#1c5f4b] bg-teal-100 flex items-center justify-center text-[10px] font-bold text-teal-900">AS</div>
-            </div>
-            <div>
-              <p className="text-[10px] text-emerald-50 font-semibold uppercase tracking-wider">Trusted by 250+ global research units</p>
-            </div>
           </div>
-        </section>
+        </div>
+      </section>
 
-        {/* ── Right Panel: Auth Form ── */}
-        <section className="lg:col-span-7 bg-white relative flex flex-col justify-center items-center p-6 lg:p-16 xl:p-24 pt-24 lg:pt-32">
-          <motion.div
-            className="w-full max-w-md p-8 lg:p-0 relative z-10"
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.6, delay: 0.3 }}
-          >
-            {/* Auth Header */}
-            <div className="mb-8 text-center lg:text-left">
-              <h2 className="text-2xl lg:text-3xl font-bold text-slate-900 tracking-tight mb-2">Clinical Curator Portal</h2>
-              <p className="text-slate-500 font-medium">Access your phyto-analytical dashboard.</p>
-            </div>
+      {/* ── Right Panel: Quiet Architectural Auth (Off-White 30% + Tomato Red 10%) ── */}
+      <section className="lg:col-span-6 flex flex-col justify-between p-6 sm:p-12 lg:p-16">
+        <div className="flex items-center justify-between text-[12px] text-[#737E6D]">
+          <span className="font-mono">Analytical Workbench</span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="w-1.5 h-1.5 rounded-full bg-[#9CAF88]" />
+            <span>Laboratory session</span>
+          </span>
+        </div>
 
-            {/* Tabs */}
-            <div className="flex items-center gap-1 p-1 bg-[#eef2f6] rounded-xl mb-8">
+        <div className="w-full max-w-[420px] mx-auto my-10 space-y-6">
+          <div className="space-y-1.5">
+            <h2
+              className="text-[32px] leading-[1.12] tracking-[-0.015em] text-[#1F2419]"
+              style={{ fontFamily: "'Instrument Serif', Georgia, serif" }}
+            >
+              {mode === 'login' ? 'Sign in to your workspace' : 'Create a researcher account'}
+            </h2>
+            <p className="text-[14px] text-[#4A5244]">
+              {mode === 'login'
+                ? 'Enter your credentials to access batches, trials, and GI reports.'
+                : 'Register an account to record bioassays and export analytical reports.'}
+            </p>
+          </div>
+
+          <div className="bg-white border border-[#D6D9D2] rounded-2xl p-6 sm:p-7 shadow-[0_8px_30px_rgba(31,36,25,0.04)] space-y-5">
+            {/* Mode Switcher */}
+            <div className="grid grid-cols-2 p-1 bg-[#EDEEE9] border border-[#D6D9D2] rounded-lg">
               <button
+                type="button"
                 onClick={() => { setMode('login'); setError(''); }}
-                className={`flex-1 py-2.5 px-4 text-sm font-semibold rounded-lg transition-all ${
+                className={`h-8 text-[13px] font-medium rounded-md transition-colors ${
                   mode === 'login'
-                    ? 'bg-white text-teal-800 shadow-sm border border-slate-200'
-                    : 'text-slate-500 hover:text-slate-700'
+                    ? 'bg-white text-[#1F2419] shadow-xs border border-[#D6D9D2]'
+                    : 'text-[#737E6D] hover:text-[#1F2419]'
                 }`}
               >
-                Sign-in
+                Sign in
               </button>
               <button
+                type="button"
                 onClick={() => { setMode('register'); setError(''); }}
-                className={`flex-1 py-2.5 px-4 text-sm font-semibold rounded-lg transition-all ${
+                className={`h-8 text-[13px] font-medium rounded-md transition-colors ${
                   mode === 'register'
-                    ? 'bg-white text-teal-800 shadow-sm border border-slate-200'
-                    : 'text-slate-500 hover:text-slate-700'
+                    ? 'bg-white text-[#1F2419] shadow-xs border border-[#D6D9D2]'
+                    : 'text-[#737E6D] hover:text-[#1F2419]'
                 }`}
               >
-                Sign-up
+                Create account
               </button>
             </div>
 
-            {/* SSO Button */}
-            <button className="w-full flex items-center justify-center gap-3 py-3 px-6 bg-[#eef2f6] hover:bg-slate-200 text-teal-900 font-semibold rounded-xl transition-colors mb-8">
-              <span className="material-symbols-outlined text-teal-700">account_balance</span>
-              Continue with University SSO
-            </button>
-
-            {/* Divider */}
-            <div className="relative flex items-center gap-4 mb-8">
-              <div className="flex-grow h-px bg-slate-200" />
-              <span className="text-[10px] uppercase font-bold text-slate-400 tracking-wider">OR ANALYTICAL ID</span>
-              <div className="flex-grow h-px bg-slate-200" />
-            </div>
-
-            {/* Error */}
             {error && (
-              <div className="flex items-center gap-3 p-4 bg-red-50 border border-red-200 rounded-xl mb-6">
-                <span className="material-symbols-outlined text-red-500 text-sm" style={{ fontVariationSettings: "'FILL' 1" }}>error</span>
-                <span className="text-sm text-red-700 font-medium">{error}</span>
+              <div className="flex items-start gap-2.5 p-3.5 bg-[#FDF0EE] border border-[#F5C4BE] rounded-lg text-[13px] text-[#B91C1C]">
+                <AlertCircle size={16} strokeWidth={1.5} className="shrink-0 mt-0.5" />
+                <span>{error}</span>
               </div>
             )}
 
-            {/* Form */}
-            <form onSubmit={handleSubmit} className="space-y-6">
+            <form onSubmit={handleSubmit} className="space-y-4">
               <div>
-                <label className="block text-[11px] font-bold text-slate-800 uppercase tracking-widest mb-2 px-1">
-                  {mode === 'login' ? 'Institutional Email' : 'Choose Username'}
+                <label className="block text-[13px] font-medium text-[#1F2419] mb-1.5">
+                  Username or email
                 </label>
-                <div className="relative group">
-                  <span className="absolute left-4 top-1/2 -translate-y-1/2 material-symbols-outlined text-slate-400 text-xl transition-colors">alternate_email</span>
-                  <input
-                    type="text"
-                    value={username}
-                    onChange={(e) => setUsername(e.target.value)}
-                    className="w-full pl-12 pr-4 py-3 bg-white border border-slate-200 rounded-xl focus:border-teal-500 focus:ring-1 focus:ring-teal-500 outline-none text-slate-900 font-medium placeholder:text-slate-400 transition-colors"
-                    placeholder="researcher@university.edu"
-                    required
-                  />
-                </div>
+                <input
+                  type="text"
+                  value={username}
+                  onChange={(e) => setUsername(e.target.value)}
+                  className="w-full h-10 px-3.5 bg-[#F7F5EF]/50 border border-[#D6D9D2] rounded-lg text-[14px] text-[#1F2419] placeholder:text-[#737E6D] focus:bg-white focus:border-[#9CAF88] outline-none transition-colors"
+                  placeholder="researcher@biophyto.test"
+                  required
+                />
               </div>
 
               <div>
-                <div className="flex justify-between items-center mb-2 px-1">
-                  <label className="block text-[11px] font-bold text-slate-800 uppercase tracking-widest">Security Token</label>
-                  {mode === 'login' && (
-                    <button type="button" className="text-[11px] font-bold text-teal-700 hover:underline">Reset Access</button>
-                  )}
-                </div>
-                <div className="relative group">
-                  <span className="absolute left-4 top-1/2 -translate-y-1/2 material-symbols-outlined text-slate-400 text-xl transition-colors">key</span>
+                <label className="block text-[13px] font-medium text-[#1F2419] mb-1.5">
+                  Password {mode === 'register' && <span className="text-[#737E6D] font-normal">(min 8 characters)</span>}
+                </label>
+                <div className="relative">
                   <input
                     type={showPassword ? 'text' : 'password'}
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    className="w-full pl-12 pr-12 py-3 bg-white border border-slate-200 rounded-xl focus:border-teal-500 focus:ring-1 focus:ring-teal-500 outline-none text-slate-900 font-medium placeholder:text-slate-400 transition-colors"
+                    className="w-full h-10 pl-3.5 pr-10 bg-[#F7F5EF]/50 border border-[#D6D9D2] rounded-lg text-[14px] text-[#1F2419] placeholder:text-[#737E6D] focus:bg-white focus:border-[#9CAF88] outline-none transition-colors"
                     placeholder="••••••••••••"
                     required
                   />
                   <button
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 transition-colors focus:outline-none"
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-[#737E6D] hover:text-[#1F2419]"
+                    aria-label="Toggle password visibility"
                   >
-                    <span className="material-symbols-outlined text-[20px]">
-                      {showPassword ? 'visibility_off' : 'visibility'}
-                    </span>
+                    {showPassword ? <EyeOff size={16} strokeWidth={1.5} /> : <Eye size={16} strokeWidth={1.5} />}
                   </button>
                 </div>
               </div>
 
-              {/* Remember */}
-              <div className="flex items-center gap-3 pt-2">
-                <input
-                  type="checkbox"
-                  id="remember"
-                  className="w-4 h-4 rounded text-teal-700 border-slate-300 focus:ring-teal-500"
-                />
-                <label htmlFor="remember" className="text-sm font-medium text-slate-600 cursor-pointer select-none">
-                  Maintain session on this workstation
-                </label>
-              </div>
-
-              {/* Submit */}
               <button
                 type="submit"
                 disabled={loading}
-                className="btn-flat w-full py-3.5 bg-[#065f46] text-white font-bold rounded-xl flex items-center justify-center gap-2 disabled:opacity-70 disabled:cursor-not-allowed hover:bg-[#064e3b]"
+                className="btn-primary group w-full h-10 text-[14px] inline-flex items-center justify-center gap-2 disabled:opacity-60"
               >
-                {loading ? (
-                  <>
-                    <span className="material-symbols-outlined animate-spin text-sm">progress_activity</span>
-                    Processing...
-                  </>
-                ) : (
-                  <>
-                    {mode === 'login' ? 'Authorize Access' : 'Create Account'}
-                    <span className="material-symbols-outlined text-[18px]">arrow_forward</span>
-                  </>
+                <span>{loading ? 'Signing in...' : mode === 'login' ? 'Sign in' : 'Create account'}</span>
+                {!loading && (
+                  <ArrowRight
+                    size={15}
+                    strokeWidth={1.75}
+                    className="transition-transform duration-150 group-hover:translate-x-0.5"
+                  />
                 )}
               </button>
             </form>
+          </div>
+        </div>
 
-            {/* Footer */}
-            <footer className="mt-8 pt-6 border-t border-slate-100 text-center lg:text-left">
-              <p className="text-xs text-slate-500 font-medium">
-                By authorizing, you agree to the{' '}
-                <a className="text-teal-700 font-bold hover:underline" href="#">Protocol Standards</a>.
-              </p>
-              <div className="mt-6 flex items-center justify-center lg:justify-start gap-4">
-                <span className="text-[10px] font-bold uppercase text-slate-400 tracking-widest flex items-center gap-1.5 border border-slate-200 px-2.5 py-1 rounded">
-                  <span className="material-symbols-outlined text-[14px]">verified_user</span>
-                  HIPAA Compliant
-                </span>
-                <span className="text-[10px] font-bold uppercase text-slate-400 tracking-widest flex items-center gap-1.5 border border-slate-200 px-2.5 py-1 rounded">
-                  <span className="material-symbols-outlined text-[14px]">encrypted</span>
-                  AES-256 Bit
-                </span>
-              </div>
-            </footer>
-          </motion.div>
-        </section>
-      </main>
+        <div className="pt-4 border-t border-[#D6D9D2] flex flex-wrap items-center justify-between gap-2 text-[12px] text-[#737E6D]">
+          <span>BioPhyto Analytical Platform</span>
+          <span className="font-mono">Day-matched control · Replicate statistics</span>
+        </div>
+      </section>
     </div>
   );
 }

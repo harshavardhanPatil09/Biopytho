@@ -1,7 +1,7 @@
 import axios from "axios";
 
 const api = axios.create({
-  baseURL: "http://localhost:8000/api",
+  baseURL: import.meta.env.VITE_API_URL || "http://localhost:8000/api",
 });
 
 api.interceptors.request.use((config) => {
@@ -11,6 +11,20 @@ api.interceptors.request.use((config) => {
   }
   return config;
 });
+
+api.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    const status = error.response?.status;
+    const url = error.config?.url || "";
+    const isAuthRoute = url.includes("/auth/login") || url.includes("/auth/register");
+    if (status === 401 && !isAuthRoute) {
+      localStorage.removeItem("biophyto_token");
+      window.dispatchEvent(new CustomEvent("biophyto:unauthorized"));
+    }
+    return Promise.reject(error);
+  }
+);
 
 // Auth endpoints
 export const authAPI = {
@@ -23,6 +37,7 @@ export const authAPI = {
 export const batchAPI = {
   list: () => api.get("/batches"),
   create: (data) => api.post("/batches", data),
+  update: (id, data) => api.put(`/batches/${id}`, data),
   get: (id) => api.get(`/batches/${id}`),
   delete: (id) => api.delete(`/batches/${id}`),
   uploadExcel: (batchId, file) => {
@@ -49,10 +64,14 @@ export const analysisAPI = {
     return response.data;
   },
   listReports: () => api.get("/analysis/reports"),
-  predictFuture: (batchId, futureDays) => api.post(`/analysis/${batchId}/predict-future`, futureDays ? { future_days: futureDays } : {}),
-  predictOptimalTreatment: (batchId, targetGI) => api.post(`/analysis/${batchId}/predict-optimal-treatment`, { target_gi: targetGI }),
-  forecastGrowth: (batchId, daysAhead) => api.get(`/analysis/${batchId}/forecast-growth?days_ahead=${daysAhead}`),
-  forecastToxicity: (batchId, daysAhead) => api.get(`/analysis/${batchId}/forecast-toxicity?days_ahead=${daysAhead}`),
+  predictFuture: (batchId, futureDays) =>
+    api.post(`/analysis/${batchId}/predict-future`, futureDays ? { future_days: futureDays } : {}),
+  predictOptimalTreatment: (batchId, targetGI) =>
+    api.post(`/analysis/${batchId}/predict-optimal-treatment`, { target_gi: targetGI }),
+  forecastGrowth: (batchId, daysAhead) =>
+    api.get(`/analysis/${batchId}/forecast-growth?days_ahead=${daysAhead}`),
+  forecastToxicity: (batchId, daysAhead) =>
+    api.get(`/analysis/${batchId}/forecast-toxicity?days_ahead=${daysAhead}`),
 };
 
 export default api;

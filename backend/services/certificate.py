@@ -1,199 +1,217 @@
+from datetime import datetime, timezone
+from io import BytesIO
+from typing import Optional, Dict, Any, List
 from reportlab.lib.pagesizes import A4
 from reportlab.lib import colors
-from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle, PageBreak
+from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle
 from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
 from reportlab.lib.units import cm
-from io import BytesIO
 
 
-def generate_certificate(batch_code: str, plant_species: str, gi_index: float,
-                         inhibition_pct: float, verdict: str, r_squared: float = None) -> bytes:
+def generate_certificate(
+    batch_code: str,
+    plant_species: str,
+    gi_index: float,
+    inhibition_pct: float,
+    verdict: str,
+    r_squared: Optional[float] = None,
+    start_date: Optional[str] = None,
+    gi_details: Optional[Dict[str, Any]] = None,
+    chemical_data: Optional[Dict[str, Any]] = None,
+    chemical_compliance: Optional[Dict[str, Any]] = None,
+    trials: Optional[List[Dict[str, Any]]] = None,
+) -> bytes:
+    """
+    Generate the BioPhyto Analytical Test Report PDF.
+    Includes batch metadata, calculated indicators, treatment vs control breakdown,
+    statistical summary, chemical screening (if present), methodology/units,
+    generation timestamp, and non-accreditation disclaimer.
+    """
     buffer = BytesIO()
-    doc = SimpleDocTemplate(buffer, pagesize=A4, topMargin=2*cm, bottomMargin=2*cm)
+    doc = SimpleDocTemplate(buffer, pagesize=A4, topMargin=1.8 * cm, bottomMargin=1.8 * cm)
     styles = getSampleStyleSheet()
 
-    title_style = ParagraphStyle("Title", parent=styles["Title"], fontSize=20, textColor=colors.HexColor("#005545"))
-    subtitle_style = ParagraphStyle("Subtitle", parent=styles["Normal"], fontSize=12, textColor=colors.HexColor("#6f7975"))
-    heading_style = ParagraphStyle("Heading", parent=styles["Heading2"], fontSize=13, textColor=colors.HexColor("#005545"), spaceAfter=10)
-    body_style = ParagraphStyle("Body", parent=styles["Normal"], fontSize=10, leading=14)
+    title_style = ParagraphStyle(
+        "Title", parent=styles["Title"], fontSize=20, textColor=colors.HexColor("#005545"), spaceAfter=4
+    )
+    subtitle_style = ParagraphStyle(
+        "Subtitle", parent=styles["Normal"], fontSize=10, textColor=colors.HexColor("#475569")
+    )
+    heading_style = ParagraphStyle(
+        "Heading", parent=styles["Heading2"], fontSize=12, textColor=colors.HexColor("#005545"), spaceBefore=10, spaceAfter=6
+    )
+    body_style = ParagraphStyle("Body", parent=styles["Normal"], fontSize=9.5, leading=13)
+    small_style = ParagraphStyle("Small", parent=styles["Normal"], fontSize=8.5, leading=11, textColor=colors.HexColor("#475569"))
 
     elements = []
+    generated_ts = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
 
-    # Header Section
-    elements.append(Paragraph("BioPhyto Analytics", title_style))
-    elements.append(Paragraph("Official Digital Safety Certificate", subtitle_style))
-    elements.append(Spacer(1, 1*cm))
+    # Header
+    elements.append(Paragraph("BioPhyto Analytical Test Report", title_style))
+    elements.append(Paragraph(f"Phytotoxicity & Germination Index Summary • Generated: {generated_ts}", subtitle_style))
+    elements.append(Spacer(1, 0.5 * cm))
 
-    elements.append(Paragraph(f"<b>FCO 1985 & OECD 208 Compliance Report</b>", styles["Heading2"]))
-    elements.append(Spacer(1, 0.5*cm))
+    # Batch & Summary Results Table
+    rsg_val = gi_details.get("rsg_pct") if gi_details else None
+    rrg_val = gi_details.get("rrg_pct") if gi_details else None
 
-    # Results Table
-    data = [
-        ["Parameter", "Value"],
-        ["Batch Code", batch_code],
-        ["Plant Species", plant_species],
-        ["Germination Index (GI)", f"{gi_index}%"],
-        ["Inhibition %", f"{inhibition_pct}%"],
-        ["Verdict", verdict],
+    summary_rows = [
+        ["Parameter", "Measured / Calculated Value"],
+        ["Batch Code", str(batch_code)],
+        ["Test Plant Species", str(plant_species)],
+        ["Experiment Start Date", str(start_date or "Not specified")],
+        ["Germination Index (GI)", f"{gi_index:.2f}%" if gi_index is not None else "N/A"],
+        ["Relative Seed Germination (RSG)", f"{rsg_val:.2f}%" if rsg_val is not None else "N/A"],
+        ["Relative Root Growth (RRG)", f"{rrg_val:.2f}%" if rrg_val is not None else "N/A"],
+        ["Inhibition %", f"{inhibition_pct:.2f}%" if inhibition_pct is not None else "N/A"],
+        ["Coefficient of Determination (R²)", f"{r_squared:.4f}" if r_squared is not None else "N/A (< 3 distinct levels)"],
+        ["Analytical Classification", str(verdict)],
     ]
 
-    if r_squared is not None:
-        data.append(["R² (Confidence)", f"{r_squared:.4f}"])
-
-    table = Table(data, colWidths=[8*cm, 8*cm])
+    table = Table(summary_rows, colWidths=[8 * cm, 8.5 * cm])
     table.setStyle(TableStyle([
         ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#005545")),
         ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
         ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
-        ("FONTSIZE", (0, 0), (-1, -1), 11),
-        ("BOTTOMPADDING", (0, 0), (-1, 0), 12),
-        ("BACKGROUND", (0, 1), (-1, -1), colors.HexColor("#f7f9ff")),
-        ("GRID", (0, 0), (-1, -1), 0.5, colors.HexColor("#bec9c4")),
-        ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, colors.HexColor("#edf4ff")]),
+        ("FONTSIZE", (0, 0), (-1, -1), 9.5),
+        ("GRID", (0, 0), (-1, -1), 0.5, colors.HexColor("#cbd5e1")),
+        ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, colors.HexColor("#f8fafc")]),
         ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
-        ("TOPPADDING", (0, 1), (-1, -1), 8),
-        ("BOTTOMPADDING", (0, 1), (-1, -1), 8),
+        ("TOPPADDING", (0, 1), (-1, -1), 6),
+        ("BOTTOMPADDING", (0, 1), (-1, -1), 6),
     ]))
-
     elements.append(table)
-    elements.append(Spacer(1, 0.8*cm))
+    elements.append(Spacer(1, 0.4 * cm))
 
-    # Verdict Section
-    verdict_color = "#005545" if verdict == "SAFE" else "#ba1a1a"
+    # Verdict Callout
+    verdict_color = "#065f46" if verdict == "SAFE" else "#b45309" if verdict in ("MARGINAL", "UNCERTAIN") else "#b91c1c"
     elements.append(Paragraph(
-        f'<font color="{verdict_color}" size="16"><b>VERDICT: {verdict}</b></font>',
+        f'<font color="{verdict_color}" size="13"><b>CLASSIFICATION: {verdict}</b></font>',
         styles["Normal"]
     ))
-    elements.append(Spacer(1, 0.8*cm))
+    elements.append(Spacer(1, 0.3 * cm))
 
-    # Explanation & Summary Section
-    elements.append(Paragraph("<b>RESULT INTERPRETATION & ANALYSIS</b>", heading_style))
-    
-    # GI Index Explanation
-    elements.append(Paragraph("<b>Germination Index (GI):</b>", body_style))
-    gi_explanation = _get_gi_explanation(gi_index)
-    elements.append(Paragraph(gi_explanation, body_style))
-    elements.append(Spacer(1, 0.3*cm))
+    # Treatment vs Control Breakdown
+    day_breakdown = (gi_details or {}).get("day_breakdown") or []
+    if day_breakdown:
+        elements.append(Paragraph("Treatment vs. Same-Day Control Breakdown", heading_style))
+        bd_rows = [["Day", "Treatment", "Ctrl Germ", "Trt Germ", "Ctrl Root (cm)", "Trt Root (cm)", "RSG %", "RRG %", "GI %"]]
+        for row in day_breakdown[:20]:
+            bd_rows.append([
+                str(row["day_number"]),
+                str(row["treatment_ratio"]),
+                f"{row['control_germ_mean']:.1f}",
+                f"{row['treatment_germ_mean']:.1f}",
+                f"{row['control_root_mean']:.2f}",
+                f"{row['treatment_root_mean']:.2f}",
+                f"{row['rsg_pct']:.1f}",
+                f"{row['rrg_pct']:.1f}",
+                f"{row['gi_index']:.1f}",
+            ])
+        bd_table = Table(bd_rows, colWidths=[1.2*cm, 2.8*cm, 1.8*cm, 1.8*cm, 2.1*cm, 2.1*cm, 1.5*cm, 1.5*cm, 1.7*cm])
+        bd_table.setStyle(TableStyle([
+            ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#0f766e")),
+            ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
+            ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
+            ("FONTSIZE", (0, 0), (-1, -1), 8),
+            ("GRID", (0, 0), (-1, -1), 0.4, colors.HexColor("#cbd5e1")),
+            ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, colors.HexColor("#f8fafc")]),
+            ("ALIGN", (2, 1), (-1, -1), "RIGHT"),
+        ]))
+        elements.append(bd_table)
+        elements.append(Spacer(1, 0.3 * cm))
 
-    # Inhibition Percentage Explanation
-    elements.append(Paragraph("<b>Inhibition Percentage:</b>", body_style))
-    inhibition_explanation = _get_inhibition_explanation(inhibition_pct)
-    elements.append(Paragraph(inhibition_explanation, body_style))
-    elements.append(Spacer(1, 0.3*cm))
+    # Statistical Summary
+    stats_info = (gi_details or {}).get("statistics") or {}
+    gi_stats = stats_info.get("gi_stats")
+    if gi_stats:
+        elements.append(Paragraph("Statistical Summary (Matched Day-Treatment Pairs)", heading_style))
+        elements.append(Paragraph(
+            f"n = {gi_stats['n']} | Mean GI = {gi_stats['mean']:.2f}% | "
+            f"SD = {gi_stats['sd']:.2f}% | SEM = {gi_stats['sem']:.2f}% | "
+            f"95% CI = [{gi_stats['ci95_low']:.2f}%, {gi_stats['ci95_high']:.2f}%]",
+            body_style,
+        ))
+        elements.append(Spacer(1, 0.2 * cm))
 
-    # R² Confidence Explanation
-    if r_squared is not None:
-        elements.append(Paragraph("<b>Confidence Score (R²):</b>", body_style))
-        r2_explanation = _get_r2_explanation(r_squared)
-        elements.append(Paragraph(r2_explanation, body_style))
-        elements.append(Spacer(1, 0.3*cm))
+    # Chemical Screening (if recorded)
+    if chemical_data:
+        elements.append(Paragraph("Chemical & Pathogen Screening", heading_style))
+        chem_rows = [
+            ["Parameter", "Measured Value", "Threshold / Status"],
+            ["pH", f"{chemical_data['ph']:.2f}", "5.5 - 8.5"],
+            ["Electrical Conductivity (EC)", f"{chemical_data['ec']:.2f} dS/m", "<= 4.0 dS/m"],
+            ["C:N Ratio", f"{chemical_data['cn_ratio']:.2f}", "<= 25:1"],
+            ["Chromium", f"{chemical_data['chromium_mg_kg']:.2f} mg/kg", "<= 50 mg/kg"],
+            ["E. coli", "Detected" if chemical_data["ecoli_present"] else "Not Detected", "Absent"],
+            ["Salmonella", "Detected" if chemical_data["salmonella_present"] else "Not Detected", "Absent"],
+        ]
+        chem_table = Table(chem_rows, colWidths=[6 * cm, 5 * cm, 5.5 * cm])
+        chem_table.setStyle(TableStyle([
+            ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#334155")),
+            ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
+            ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
+            ("FONTSIZE", (0, 0), (-1, -1), 8.5),
+            ("GRID", (0, 0), (-1, -1), 0.4, colors.HexColor("#cbd5e1")),
+            ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, colors.HexColor("#f8fafc")]),
+        ]))
+        elements.append(chem_table)
+        if chemical_compliance:
+            flags = chemical_compliance.get("flags") or []
+            status_txt = "PASSED internal parameter thresholds." if chemical_compliance.get("passed") else (
+                "FLAGS: " + "; ".join(flags)
+            )
+            elements.append(Spacer(1, 0.15 * cm))
+            elements.append(Paragraph(status_txt, body_style))
+        elements.append(Spacer(1, 0.3 * cm))
 
-    elements.append(Spacer(1, 0.5*cm))
+    # Raw Observations (up to 30 rows)
+    if trials:
+        elements.append(Paragraph(f"Recorded Trial Observations ({len(trials)} total)", heading_style))
+        raw_rows = [["Day", "Treatment", "Rep", "Germ Count", "Root (cm)", "Shoot (cm)"]]
+        for t in trials[:30]:
+            raw_rows.append([
+                str(t["day_number"]),
+                str(t["treatment_ratio"]),
+                str(t.get("replicate", 1)),
+                str(t["germ_count"]),
+                f"{t['root_length']:.2f}",
+                f"{t['shoot_height']:.2f}",
+            ])
+        raw_table = Table(raw_rows, colWidths=[1.8*cm, 4.5*cm, 1.5*cm, 2.7*cm, 3*cm, 3*cm])
+        raw_table.setStyle(TableStyle([
+            ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#475569")),
+            ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
+            ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
+            ("FONTSIZE", (0, 0), (-1, -1), 8),
+            ("GRID", (0, 0), (-1, -1), 0.4, colors.HexColor("#cbd5e1")),
+            ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, colors.HexColor("#f8fafc")]),
+        ]))
+        elements.append(raw_table)
+        elements.append(Spacer(1, 0.3 * cm))
 
-    # Summary Section
-    elements.append(Paragraph("<b>EXECUTIVE SUMMARY</b>", heading_style))
-    summary_text = _get_summary(batch_code, plant_species, gi_index, inhibition_pct, verdict)
-    elements.append(Paragraph(summary_text, body_style))
-    elements.append(Spacer(1, 0.5*cm))
-
-    # Recommendations Section
-    elements.append(Paragraph("<b>RECOMMENDATIONS & NEXT STEPS</b>", heading_style))
-    recommendations = _get_recommendations(verdict)
-    elements.append(Paragraph(recommendations, body_style))
-    elements.append(Spacer(1, 0.5*cm))
-
-    # Compliance Statement
+    # Methodology & Assumptions
+    elements.append(Paragraph("Calculation Methodology, Units & Assumptions", heading_style))
     elements.append(Paragraph(
-        "This certificate is digitally generated by BioPhyto Analytics v2.5. "
-        "Verified against FCO 1985 standards and OECD 208 protocol.",
-        subtitle_style
+        "• <b>Germination Index (Zucconi et al., 1981):</b> GI (%) = (RSG × RRG) / 100, where "
+        "RSG (%) = (Mean Treatment Germination / Mean Same-Day Control Germination) × 100 and "
+        "RRG (%) = (Mean Treatment Root Length / Mean Same-Day Control Root Length) × 100.<br/>"
+        "• <b>Inhibition (%):</b> max(0, 100 − GI).<br/>"
+        "• <b>Classification Thresholds:</b> SAFE (GI &ge; 80%), MARGINAL (50% &le; GI &lt; 80%), TOXIC (GI &lt; 50%).<br/>"
+        "• <b>R² (Coefficient of Determination):</b> Linear regression goodness-of-fit across &ge; 3 distinct concentration "
+        "or observation-day levels; it is not a confidence probability.<br/>"
+        "• <b>Units:</b> Root length and shoot height in centimeters (cm); EC in dS/m; Chromium in mg/kg.",
+        small_style,
+    ))
+    elements.append(Spacer(1, 0.4 * cm))
+
+    # Disclaimer
+    elements.append(Paragraph(
+        "<b>Disclaimer:</b> This report is generated by BioPhyto Analytics for internal laboratory analysis and research "
+        "documentation. It does not constitute ISO/IEC 17025 accreditation, Good Laboratory Practice (GLP) certification, "
+        "or official regulatory approval unless independently verified by an accredited laboratory.",
+        small_style,
     ))
 
     doc.build(elements)
     return buffer.getvalue()
-
-
-def _get_gi_explanation(gi_index: float) -> str:
-    """Generate explanation based on GI Index value."""
-    if gi_index >= 50:
-        return (f"The GI of {gi_index}% indicates <b>strong germination performance</b>. "
-                f"The treatment material shows minimal impact on seed germination compared to control conditions. "
-                f"This high GI value suggests the material is non-phytotoxic.")
-    elif gi_index >= 20:
-        return (f"The GI of {gi_index}% indicates <b>moderate effects on germination</b>. "
-                f"Partial inhibition is observed, suggesting potential phytotoxicity. "
-                f"Further investigation recommended to identify problematic substances.")
-    else:
-        return (f"The GI of {gi_index}% indicates <b>severe germination inhibition</b>. "
-                f"The treatment material significantly suppresses seed germination. "
-                f"This low GI value strongly suggests phytotoxic compounds are present.")
-
-
-def _get_inhibition_explanation(inhibition_pct: float) -> str:
-    """Generate explanation based on Inhibition percentage."""
-    if inhibition_pct <= 50:
-        return (f"With {inhibition_pct}% inhibition, the material shows <b>acceptable performance</b> "
-                f"for most agricultural applications. Plant exposure risk is minimal.")
-    elif inhibition_pct <= 80:
-        return (f"With {inhibition_pct}% inhibition, the material exhibits <b>moderate toxicity</b> "
-                f"and may require dilution or alternative treatment before agricultural use.")
-    else:
-        return (f"With {inhibition_pct}% inhibition, the material is <b>highly phytotoxic</b> "
-                f"and should not be used without significant remediation or disposal procedures.")
-
-
-def _get_r2_explanation(r_squared: float) -> str:
-    """Generate explanation based on R² confidence score."""
-    if r_squared >= 0.9:
-        return (f"R² = {r_squared:.4f}: <b>Excellent data quality</b>. Results are highly reliable "
-                f"with consistent linear relationship in trial measurements.")
-    elif r_squared >= 0.7:
-        return (f"R² = {r_squared:.4f}: <b>Good data quality</b>. Results are reasonably reliable. "
-                f"Minor variability in measurements observed.")
-    elif r_squared >= 0.5:
-        return (f"R² = {r_squared:.4f}: <b>Acceptable data quality</b>. Results should be interpreted "
-                f"with caution due to moderate measurement variability.")
-    else:
-        return (f"R² = {r_squared:.4f}: <b>Low confidence in results</b>. High variability detected. "
-                f"Recommend repeating experiment with improved measurement controls.")
-
-
-def _get_summary(batch_code: str, plant_species: str, gi_index: float, 
-                 inhibition_pct: float, verdict: str) -> str:
-    """Generate executive summary based on results."""
-    summary_parts = [f"Batch Code: {batch_code} | Plant Species: {plant_species} | "]
-    
-    if verdict == "SAFE":
-        summary_parts.append(f"This batch demonstrates <b>sufficient phytotoxic safety</b> with GI Index of {gi_index}% "
-                           f"and {inhibition_pct}% inhibition rate. The material is suitable for recommended agricultural applications. "
-                           f"No immediate hazards detected. Compliance status: <b>APPROVED</b>.")
-    elif verdict == "UNCERTAIN":
-        summary_parts.append(f"Results are <b>inconclusive</b> with GI Index at {gi_index}% and {inhibition_pct}% inhibition. "
-                           f"The material shows borderline phytotoxic effects. Further testing or investigation recommended before deployment.")
-    else:  # TOXIC
-        summary_parts.append(f"This batch exhibits <b>significant phytotoxic properties</b> with GI Index of {gi_index}% "
-                           f"and {inhibition_pct}% inhibition rate. The material poses risk to plant growth. "
-                           f"Compliance status: <b>NOT APPROVED</b>. Remediation or disposal required.")
-    
-    return "".join(summary_parts)
-
-
-def _get_recommendations(verdict: str) -> str:
-    """Generate recommendations based on verdict."""
-    if verdict == "SAFE":
-        return ("✓ <b>Approved for Use</b>: Proceed with agricultural application as planned.<br/>"
-                "✓ Document batch performance for future reference.<br/>"
-                "✓ Maintain quality control procedures for similar batches.<br/>"
-                "✓ Annual re-testing recommended for regulatory compliance.")
-    elif verdict == "UNCERTAIN":
-        return ("• <b>Conditional Approval</b>: Recommend dilution testing or partial application.<br/>"
-                "• Conduct secondary toxicity assessment on specific plant species.<br/>"
-                "• Consider environmental factors that may influence phytotoxicity.<br/>"
-                "• Re-test in 30 days with controlled conditions for confirmation.")
-    else:  # TOXIC
-        return ("✗ <b>Not Approved</b>: Do not use in current agricultural applications.<br/>"
-                "✗ Recommended actions:<br/>"
-                "  - Identify and remove phytotoxic compounds<br/>"
-                "  - Consider alternative treatment processes<br/>"
-                "  - Arrange proper disposal following safety protocols<br/>"
-                "  - Re-submit after remediation for re-testing")
