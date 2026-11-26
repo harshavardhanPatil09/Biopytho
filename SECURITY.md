@@ -7,22 +7,24 @@
    - `CORS_ORIGINS` must list explicit frontend origins in production (wildcard `*` is rejected).
    - `.env` files, SQLite databases, logs, and temporary uploads are excluded via `.gitignore` and `.dockerignore`.
 
-2. **Authentication & Authorization**
+2. **Authentication, Deactivation & Authorization**
    - Passwords are hashed using **PBKDF2-SHA256** (`passlib`).
    - Registration enforces minimum length (`>= 8` characters) and character complexity (at least one letter and one digit).
-   - Public registration (`/api/auth/register`) always assigns the `RESEARCHER` role; role escalation via request payloads is ignored.
-   - Stateless **HS256 JWT** tokens enforce `exp` expiration and are verified against the active `User` record in the database on every protected request.
+   - Public registration (`/api/auth/register`) always assigns the `RESEARCHER` role and `is_active=True`; role escalation via request payloads is ignored.
+   - Stateless **HS256 JWT** tokens enforce `exp` expiration and are verified against the active `User` record (`is_active == True`) in the database on every protected request.
+   - Administrators can deactivate or reactivate accounts via `PATCH /api/auth/users/{id}/deactivate` and `/activate` (with protection against deactivating the final active administrator). Deactivated accounts are immediately rejected on both login and existing JWTs.
    - Batch-level ownership (`batch.user_id == current_user.id`) is enforced server-side on all batch, trial, chemical, analysis, and PDF report endpoints, with `ADMIN` override checked against the database role.
-   - Sliding-window IP rate limiting (`429 Too Many Requests` + `Retry-After`) protects `/api/auth/login` and `/api/auth/register`.
+   - Sliding-window IP rate limiting (`429 Too Many Requests` + `Retry-After`) protects `/api/auth/login` and `/api/auth/register` with separate route buckets. `X-Forwarded-For` is ignored unless the direct peer IP matches `TRUSTED_PROXIES` (walked right-to-left). Supports optional `REDIS_URL` for multi-worker deployments or falls back to a process-local in-memory limiter.
 
 3. **API & HTTP Hardening**
    - Interactive Swagger/ReDoc/OpenAPI documentation (`/docs`, `/redoc`, `/openapi.json`) is disabled when `ENVIRONMENT=production`.
    - Unhandled exceptions return a generic `500` JSON response without stack traces or internal file paths.
    - `SecurityHeadersMiddleware` sets `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`, and `Permissions-Policy`.
 
-4. **File Upload Security**
+4. **File Upload Security (`.xlsx` Only)**
    - Excel uploads (`/api/batches/{batch_id}/upload-excel`) stream-read in `64 KB` chunks and abort immediately with `413 Payload Too Large` if `MAX_UPLOAD_SIZE_MB` (default `5 MB`) is exceeded.
-   - File extension (`.xlsx`/`.xls`), MIME type, and binary magic bytes (`PK\x03\x04` for `.xlsx`, `D0CF11E0` for `.xls`) are validated before parsing.
+   - Only `.xlsx` workbooks are accepted (legacy `.xls` is rejected). Extension, MIME type, and `PK\x03\x04` signature are verified.
+   - OOXML ZIP structure is inspected prior to parsing to reject malformed archives, ZIP bombs (`> 25 MB` decompressed or compression ratio `> 100`), excessive ZIP entries (`> 200`), and oversized worksheets (`> 5000` rows or `> 50` columns).
 
 5. **Container & Credential Hygiene**
    - Backend Docker container runs as a non-root user (`appuser`).

@@ -45,7 +45,13 @@ async def get_db():
 
 
 async def run_migrations():
-    """Safely initialize schema and add missing columns/indexes without destroying existing data."""
+    """
+    Development-only helper to initialize local SQLite schema.
+    In production, Alembic (`alembic upgrade head`) is the sole authoritative schema migration mechanism.
+    """
+    if settings.is_production:
+        return
+
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
 
@@ -53,6 +59,10 @@ async def run_migrations():
             async def _existing_cols(table_name: str) -> set[str]:
                 res = await conn.execute(text(f"PRAGMA table_info({table_name})"))
                 return {row[1] for row in res.fetchall()}
+
+            user_cols = await _existing_cols("users")
+            if "is_active" not in user_cols:
+                await conn.execute(text("ALTER TABLE users ADD COLUMN is_active BOOLEAN NOT NULL DEFAULT 1"))
 
             batch_cols = await _existing_cols("batches")
             if "user_id" not in batch_cols:

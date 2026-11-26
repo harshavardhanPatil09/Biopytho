@@ -1034,10 +1034,10 @@ function BulkUploadForm({ batchId, onSuccess }) {
 
   return (
     <form onSubmit={handleSubmit} className="surface-card p-5 space-y-3">
-      <h3 className="text-[15px] font-medium text-[#1F2419]">Import trial data (.xlsx / .xls)</h3>
+      <h3 className="text-[15px] font-medium text-[#1F2419]">Import trial data (.xlsx)</h3>
       <input
         type="file"
-        accept=".xlsx,.xls"
+        accept=".xlsx"
         onChange={(e) => setFile(e.target.files?.[0] || null)}
         className="w-full text-[13px] text-[#4A5244] border border-[#D6D9D2] rounded-lg p-2 bg-[#F7F5EF]"
         required

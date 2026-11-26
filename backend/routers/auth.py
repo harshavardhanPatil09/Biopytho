@@ -1,7 +1,7 @@
 from typing import List
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select
+from sqlalchemy import select, func
 from database import get_db
 from models import User
 from schemas import Token, LoginRequest, RegisterRequest, UserOut
@@ -20,6 +20,12 @@ async def login(request: LoginRequest, db: AsyncSession = Depends(get_db)):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid username or password",
+        )
+
+    if not user.is_active:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Account is deactivated. Contact an administrator.",
         )
 
     token = create_access_token(data={"sub": user.username, "role": user.role})
@@ -44,6 +50,7 @@ async def register(request: RegisterRequest, db: AsyncSession = Depends(get_db))
         username=request.username,
         hashed_password=hash_password(request.password),
         role="RESEARCHER",
+        is_active=True,
     )
     db.add(user)
     await db.commit()
@@ -64,3 +71,50 @@ async def list_users(
     """Admin-only endpoint to inspect registered accounts without exposing password hashes."""
     result = await db.execute(select(User).order_by(User.id.asc()))
     return result.scalars().all()
+
+
+@router.patch("/users/{user_id}/deactivate", response_model=UserOut)
+async def deactivate_user(
+    user_id: int,
+    db: AsyncSession = Depends(get_db),
+    _: User = Depends(require_admin),
+):
+    """Admin-only endpoint to deactivate a user account, protecting the final active admin."""
+    result = await db.execute(select(User).where(User.id == user_id))
+    target = result.scalar_one_or_none()
+    if not target:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
+
+    if target.role == "ADMIN" and target.is_active:
+        count_res = await db.execute(
+            select(func.count(User.id)).where(User.role == "ADMIN", User.is_active.is_(True))
+        )
+        active_admins = count_res.scalar() or 0
+        if active_admins <= 1:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Cannot deactivate the final active administrator.",
+            )
+
+    target.is_active = False
+    await db.commit()
+    await db.refresh(target)
+    return target
+
+
+@router.patch("/users/{user_id}/activate", response_model=UserOut)
+async def activate_user(
+    user_id: int,
+    db: AsyncSession = Depends(get_db),
+    _: User = Depends(require_admin),
+):
+    """Admin-only endpoint to reactivate a deactivated user account."""
+    result = await db.execute(select(User).where(User.id == user_id))
+    target = result.scalar_one_or_none()
+    if not target:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
+
+    target.is_active = True
+    await db.commit()
+    await db.refresh(target)
+    return target

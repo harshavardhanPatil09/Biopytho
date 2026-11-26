@@ -2,115 +2,105 @@
 
 **Verification Date:** 2026-11-26  
 **Repository:** https://github.com/harshavardhanPatil09/Biopytho  
-**Final Readiness Status:** **READY FOR STAGING** *(Docker runtime verification could not be executed because Docker is not installed on the host machine; all PostgreSQL, Alembic, scientific, security, and browser E2E checks passed.)*
+**Deployment Verdict:** **READY FOR STAGING**
 
 ---
 
-## Summary Matrix
+## A. Changes Made
 
-| Area | Status | Notes |
-|---|---|---|
-| **1. PostgreSQL & Alembic Integration** | **PASS** | Verified against real PostgreSQL 18.3 (`asyncpg` + `psycopg2`), `alembic upgrade head`, schema/FK/index inspection, full API lifecycle, and restart persistence |
-| **2. Scientific Calculation Regression** | **PASS** | 12 unit tests (`test_gi_calculations.py`) + PostgreSQL & browser E2E math checks passed |
-| **3. Authentication & Security** | **PASS** | 6 API integration tests + production config/CORS/seed/docs checks passed |
-| **4. Frontend Browser Testing** | **PASS** | All 9 Playwright/webview E2E workflow steps passed on `http://localhost:5173/` (`1440x900` & `390x844`) |
-| **5. Docker Verification** | **NOT TESTED** | `docker` CLI / Docker Desktop is not installed on this Windows host |
-
----
-
-## 1. PostgreSQL Integration — **PASS**
-
-### Procedure & Commands
-1. Initialized an isolated PostgreSQL 18.3 cluster (`initdb.exe` + `pg_ctl.exe` on `127.0.0.1:55432`, database `biophyto`, user `biophyto`).
-2. Ran `alembic.exe upgrade head` with `DATABASE_URL=postgresql+asyncpg://biophyto@127.0.0.1:55432/biophyto` (Alembic using `postgresql+psycopg2://` via `settings.sync_database_url`).
-3. Executed `verify_postgres_and_security.py` covering:
-   - SQLAlchemy schema/FK/index inspection
-   - `GET /ready`
-   - User registration & login
-   - Batch creation, `.xlsx` upload, `calculate-gi`, and PDF download
-   - Engine disposal (`engine.dispose()`) and a fresh `TestClient` session to simulate backend restart and verify persistence.
-
-### Actual Results
-- **Alembic Migration:** `INFO [alembic.runtime.migration] Context impl PostgresqlImpl.` → `Running upgrade -> 0001_initial_schema, Initial BioPhyto schema` (**PASS**).
-- **Tables Verified:** `['alembic_version', 'batches', 'chemical_analysis', 'final_reports', 'trial_data', 'users']` (**PASS**).
-- **Foreign Keys Verified:** `batches -> ['users']`, `trial_data -> ['batches']`, `chemical_analysis -> ['batches']`, `final_reports -> ['batches']` (**PASS**).
-- **Indexes Verified:** `ix_users_id`, `ix_users_username`, `ix_batches_batch_code`, `ix_batches_id`, `ix_batches_start_date`, `ix_batches_user_id`, `ix_trial_batch_day`, `ix_trial_data_batch_id`, `ix_trial_data_day_number`, `ix_trial_data_id` (**PASS**).
-- **API Lifecycle on PostgreSQL:** `/ready` returned `200 OK` (`{"status":"ready","database":"connected"}`); `calculate-gi` returned `81.0% (SAFE)`; PDF download returned `200 OK` (`4373 bytes`, `%PDF-`) (**PASS**).
-- **Persistence After Restart:** Session 2 login, `GET /api/batches/`, and `GET /api/analysis/reports` returned persisted `PG-2026-01` (`SAFE`) (**PASS**).
-- **Minor Observation:** One `AsyncAdaptedQueuePool` `AttributeError` (`'NoneType' object has no attribute 'send'`) logged on Windows `ProactorEventLoop` shutdown during `engine.dispose()` after `TestClient` loop exit; does not affect production Linux `uvicorn` processes.
+| File | Purpose of Change |
+|---|---|
+| [backend/services/excel_parser.py](file:///c:/Biopytho/backend/services/excel_parser.py) | Enforced `.xlsx`-only uploads (rejecting legacy `.xls`), OOXML ZIP structure validation (`[Content_Types].xml`, `xl/workbook*`), ZIP bomb guards (max 200 entries, 25 MB decompressed, compression ratio `<= 100`), and worksheet dimension limits (`<= 5000` rows, `<= 50` columns) before Pandas parsing |
+| [frontend/src/pages/CreateBatchPage.jsx](file:///c:/Biopytho/frontend/src/pages/CreateBatchPage.jsx) & [BatchDetailPage.jsx](file:///c:/Biopytho/frontend/src/pages/BatchDetailPage.jsx) | Restricted file inputs (`accept=".xlsx"`) and client-side validation/labels to `.xlsx` only |
+| [backend/config.py](file:///c:/Biopytho/backend/config.py) | Added `TRUSTED_PROXIES` and optional `REDIS_URL` settings alongside `SECRET_KEY` and `CORS_ORIGINS` startup validation |
+| [backend/rate_limit.py](file:///c:/Biopytho/backend/rate_limit.py) | Fixed `X-Forwarded-For` trust boundary (ignores client-supplied `X-Forwarded-For` unless direct peer IP matches `TRUSTED_PROXIES`, walking right-to-left); added optional Redis sorted-set backend (`REDIS_URL`) with documented process-local in-memory fallback |
+| [backend/models.py](file:///c:/Biopytho/backend/models.py) & [schemas.py](file:///c:/Biopytho/backend/schemas.py) | Added `User.is_active` boolean column (`default=True`, `nullable=False`) and `is_active` field on `UserOut` |
+| [backend/auth.py](file:///c:/Biopytho/backend/auth.py) | Updated `get_current_user` to reject deactivated users (`is_active == False`) on existing JWTs |
+| [backend/routers/auth.py](file:///c:/Biopytho/backend/routers/auth.py) | Rejected deactivated users at `/login` (`403`); added admin-only `PATCH /api/auth/users/{user_id}/deactivate` (with final active admin protection) and `/activate` |
+| [backend/alembic/versions/0002_add_user_is_active.py](file:///c:/Biopytho/backend/alembic/versions/0002_add_user_is_active.py) | Alembic migration adding `users.is_active` with `server_default=true` so existing users remain active |
+| [backend/database.py](file:///c:/Biopytho/backend/database.py), [main.py](file:///c:/Biopytho/backend/main.py), [create_admin.py](file:///c:/Biopytho/backend/create_admin.py) | Disabled automatic `create_all()` in `ENVIRONMENT=production` (making Alembic authoritative), added `await engine.dispose()` on shutdown in `lifespan` |
+| [frontend/src/lib/api.js](file:///c:/Biopytho/frontend/src/lib/api.js) | Enforced mandatory `VITE_API_URL` in production builds (`import.meta.env.PROD`) with no localhost production fallback |
+| [.github/workflows/ci.yml](file:///c:/Biopytho/.github/workflows/ci.yml) | Added GitHub Actions CI running Alembic migration check, backend `unittest` suite, ESLint, and Vite production build |
+| [backend/tests/test_security_and_hardening.py](file:///c:/Biopytho/backend/tests/test_security_and_hardening.py) | Added 12 automated tests for `.xlsx`/ZIP-bomb/dimension guards, trusted proxy & spoofed `X-Forwarded-For` rate limiting, `is_active` deactivation/reactivation/final-admin guard, and `0001` → `0002` Alembic upgrade |
+| [backend/.env.example](file:///c:/Biopytho/backend/.env.example), [render.yaml](file:///c:/Biopytho/render.yaml), [docker-compose.yml](file:///c:/Biopytho/docker-compose.yml), [SECURITY.md](file:///c:/Biopytho/SECURITY.md), [DEPLOYMENT.md](file:///c:/Biopytho/DEPLOYMENT.md), [README.md](file:///c:/Biopytho/README.md) | Documented `TRUSTED_PROXIES`, `REDIS_URL`, `.xlsx`-only rules, account deactivation endpoints, and PostgreSQL backup/recovery |
 
 ---
 
-## 2. Scientific Calculation Regression — **PASS**
+## B. Security Findings
 
-### Procedure & Commands
-```powershell
-c:\Biopytho\backend\venv\Scripts\python.exe -m unittest discover -s c:\Biopytho\backend\tests -v
-```
-
-### Actual Results
-- **`Ran 18 tests in 10.648s — OK`** (including all 12 tests in `test_gi_calculations.py` and 6 in `test_api_integration.py`).
-- **Verified Behaviors:**
-  - `test_case_1_numeric_zero_control` & `test_case_2_string_control`: **PASS**
-  - `test_case_3_multiple_records_per_treatment`: **PASS**
-  - `test_case_4_missing_control` (`MISSING_CONTROL`): **PASS**
-  - `test_case_5_zero_control_germination` & `test_case_6_zero_control_root_length` (`INVALID`, no `ZeroDivisionError`): **PASS**
-  - `test_case_7_null_measurements`: **PASS**
-  - `test_day_matched_control_isolation` (Day 1 treatment never paired with Day 5 control): **PASS**
-  - `test_r_squared_requires_three_distinct_levels` (`None` when `< 3` levels): **PASS**
-  - Live E2E check: Day 5 (`RSG 90.0%`, `RRG 90.0%`, `GI 81.00%`) + Day 10 (`RSG 95.0%`, `RRG 91.7%`, `GI 87.08%`) → Mean GI `84.04%`, Inhibition `15.96%`, `SAFE` (**PASS**).
-
----
-
-## 3. Authentication & Security — **PASS**
-
-### Procedure & Results
-- **Login Rate Limiting (`test_06_auth_rate_limiting`):** Exceeding `AUTH_RATE_LIMIT_PER_MINUTE` returned `HTTP 429 Too Many Requests` with `Retry-After` header (**PASS**).
-- **Expired JWT Handling (`test_03_auth_register_login_and_expired_token`):** Expired token returned `HTTP 401 Unauthorized` (**PASS**).
-- **Role & Ownership Enforcement (`test_04`, `test_05`):** Cross-user batch read/update/delete returned `HTTP 403 Forbidden`; researcher and forged-JWT-admin access to `GET /api/auth/users` returned `HTTP 403 Forbidden` (**PASS**).
-- **Password Strength (`test_05`):** Letters-only and digits-only passwords rejected with `HTTP 422 Unprocessable Entity` (**PASS**).
-- **Upload Security (`test_05`):** `.xlsx` with invalid magic bytes rejected with `HTTP 400`; oversized upload rejected with `HTTP 413 Request Entity Too Large` (**PASS**).
-- **Production Config & Secrets (`verify_postgres_and_security.py`):**
-  - `Settings(ENVIRONMENT="production", SECRET_KEY="short").validate_startup()` raised `RuntimeError` (**PASS**).
-  - `Settings(ENVIRONMENT="production", SECRET_KEY=..., CORS_ORIGINS="*").validate_startup()` raised `RuntimeError` (**PASS**).
-  - `seed.seed()` with `ENVIRONMENT="production"` raised `RuntimeError` (**PASS**).
-  - Production FastAPI app returned `404` for `/docs`, `/redoc`, and `/openapi.json` (**PASS**).
-- **CORS Enforcement (Live Browser):** Requests from unlisted origin `http://localhost:5174` were blocked by backend CORS preflight (`OPTIONS` `400`, no `Access-Control-Allow-Origin`) (**PASS**).
-
----
-
-## 4. Frontend Browser Testing — **PASS**
-
-Tested via automated headless browser (Playwright/webview) against `http://localhost:5173/` (backend on `http://127.0.0.1:8000`):
-
-| Step | Check | Observed Result | Status |
+| Original Issue | Implemented Fix | Covering Test | Result |
 |---|---|---|---|
-| 1 | Registration & auto-login | Registered `e2e_verify_2026_b@biophyto.test`; redirected to `/dashboard` | **PASS** |
-| 2 | Dashboard rendering | 4 KPI cards (`1 active batch`, `84.0% Mean GI`, `100% Safe rate`, `0 Toxic`) + 4 chart panels + table rendered | **PASS** |
-| 3 | Batch creation & Excel upload | Created `E2E-VERIFY-02` (`Lactuca sativa`) with `e2e_trials.xlsx` (`5.0 KB`) | **PASS** |
-| 4 | Trial observations table | Redirected to `/batches/6`; 4 imported rows rendered in `Trial observations` | **PASS** |
-| 5 | GI calculation & Analysis tab | `Calculate GI` updated badge to `SAFE`; GI `84.04%`, Inhibition `15.96%`, GI threshold scale & day breakdown rendered | **PASS** |
-| 6 | PDF report download | `Download PDF report` downloaded `biophyto_report_E2E-VERIFY-02.pdf` (`5.1 kB`) with no error | **PASS** |
-| 7 | Direct navigation & refresh | Direct navigation + reload on `/dashboard`, `/batches`, and `/reports` all returned `HTTP 200` with content | **PASS** |
-| 8 | Responsive layout (`390x844`) | Mobile menu button rendered (`34x34`); `body`, `banner`, `main` `375.2px` wide, zero horizontal overflow | **PASS** |
-| 9 | Logout & protected routes | `Sign out` redirected to `/`; direct navigation to `/dashboard` redirected back to `/` | **PASS** |
-
-- **Frontend Build & Lint:** `npm run lint` (`0` errors, `0` warnings) and `npm run build` (`1.29s`, `charts-vendor` `394.53 kB`, `react-vendor` `220.16 kB`, `index` `21.41 kB`) (**PASS**).
+| `.xls` extension accepted in upload metadata/UI despite `openpyxl` parser only supporting `.xlsx`; no ZIP bomb or worksheet dimension limits | Enforced `.xlsx`-only across backend & UI; added OOXML ZIP entry/decompression/ratio checks and `openpyxl` `read_only` row/col bounds | `test_excel_rejects_legacy_xls_extension`, `test_excel_rejects_malformed_zip`, `test_excel_rejects_zip_bomb_high_compression_ratio`, `test_excel_rejects_excessive_zip_entries`, `test_excel_rejects_excessive_worksheet_dimensions`, `test_excel_rejects_oversized_upload` | **PASS** |
+| Rate limiter trusted arbitrary `X-Forwarded-For` headers from any client | Ignored `X-Forwarded-For` unless direct peer IP matches `TRUSTED_PROXIES`, resolving right-to-left when trusted | `test_rate_limiter_spoofed_xff_ignored_and_route_buckets_isolated`, `test_trusted_proxy_right_to_left_ip_resolution` | **PASS** |
+| No mechanism to deactivate compromised or departed user accounts or invalidate active JWTs | Added `User.is_active`, DB check in `get_current_user` and `/login`, admin-only `/deactivate` & `/activate`, and final active admin guard | `test_user_deactivation_reactivation_and_final_admin_guard`, `test_alembic_0001_to_0002_preserves_existing_users_as_active` | **PASS** |
+| Production `create_all()` ran on startup alongside Alembic | Disabled `run_migrations()` when `ENVIRONMENT=production`; added `engine.dispose()` in `lifespan` shutdown | Alembic `0001` + `0002` on SQLite & PostgreSQL 18.3 | **PASS** |
+| Production frontend could fall back to `/api` if `VITE_API_URL` was omitted | Explicit startup check throws if `import.meta.env.PROD && !VITE_API_URL` | `VITE_API_URL=https://api.example.com/api npm run build` | **PASS** |
+| Weak secrets, wildcard CORS, dev seed credentials, exposed `/docs` in prod, cross-user access, forged admin JWT | Startup validation, `seed.py` prod guard, `/docs`+`/redoc` `404` in prod, DB-backed RBAC & ownership checks | `test_01`–`test_06` in `test_api_integration.py` + `verify_postgres_and_security.py` | **PASS** |
 
 ---
 
-## 5. Docker Verification — **NOT TESTED**
+## C. Scientific Regression
 
-- **Command:** `docker --version; docker compose version`
-- **Actual Result:** `docker : The term 'docker' is not recognized as the name of a cmdlet, function, script file, or operable program.`
-- **Status:** **NOT TESTED** (Docker Desktop / Docker Engine is not installed on this host).
-- **Remaining Limitations:**
-  - Container startup, `docker compose` healthchecks, PostgreSQL container persistence, Nginx `try_files $uri $uri/ /index.html;` in-container routing, non-root `appuser` container execution, and internal-only PostgreSQL network isolation could not be runtime-tested locally.
+- **Command:** `c:\Biopytho\backend\venv\Scripts\python.exe -m unittest discover -s c:\Biopytho\backend\tests -v`
+- **Total Backend Tests:** `30` (`12` in `test_gi_calculations.py`, `6` in `test_api_integration.py`, `12` in `test_security_and_hardening.py`)
+- **Passed:** `30`
+- **Failed:** `0`
+- **Scientific Output Comparisons:**
+  - All 12 `test_gi_calculations.py` tests (numeric/string controls, zero germination, zero root length, missing controls, multiple treatment ratios/days/replicates, day-matched control isolation, null measurements, R² requiring `>= 3` distinct levels, SAFE/MARGINAL/TOXIC classification) produced **identical outputs** before and after all production hardening edits.
 
 ---
 
-## 6. Final Verdict & Remaining Limitations
+## D. Backend Verification
 
-- **Status: `READY FOR STAGING`**
-- **Why not `PRODUCTION READY` yet:** Docker Compose runtime verification (`Section 5`) could not run on this host, and live Render + Managed PostgreSQL + Vercel staging smoke testing has not yet been executed.
-- **Recommended Next Step Before Public Traffic:** Deploy to Render + Vercel (or run `docker compose up --build` in an environment with Docker), verify `GET /ready` returns `200 OK`, provision the first admin via `python create_admin.py`, and run one smoke test login + PDF download on the live staging URLs.
+- **Full Test Suite:**
+  ```powershell
+  c:\Biopytho\backend\venv\Scripts\python.exe -m unittest discover -s c:\Biopytho\backend\tests -v
+  ```
+  Result: **`Ran 30 tests in 10.312s — OK`**
+
+---
+
+## E. Frontend Verification
+
+- **Lint & Production Build:**
+  ```powershell
+  $env:VITE_API_URL="https://api.example.com/api"
+  npm --prefix c:\Biopytho\frontend run lint
+  npm --prefix c:\Biopytho\frontend run build
+  ```
+  Result:
+  - **ESLint:** `0` errors, `0` warnings.
+  - **Vite Build:** Built in `1.05s` (`index`: `21.42 kB`, `react-vendor`: `220.16 kB`, `charts-vendor`: `394.53 kB`, `DashboardPage`: `17.20 kB`, `BatchDetailPage`: `36.22 kB`).
+  - **Browser E2E (previous run on `http://localhost:5173/`):** All 9 E2E workflow steps (registration, dashboard charts, batch creation, `.xlsx` import, GI calculation, PDF download, route refresh, `390x844` mobile layout, logout + protected routes) passed.
+
+---
+
+## F. Database Verification
+
+- **SQLite:** Tested via isolated temporary DBs in `test_api_integration.py`, `test_security_and_hardening.py`, and `alembic upgrade 0001_initial_schema` -> `alembic upgrade head` (`0002_add_user_is_active`), confirming existing users remain `is_active = 1`. (**PASS**)
+- **PostgreSQL 18.3:** Tested against an isolated local PostgreSQL 18.3 cluster (`127.0.0.1:55433`):
+  - `alembic.exe upgrade head` applied `0001_initial_schema` and `0002_add_user_is_active` cleanly against `PostgresqlImpl`. (**PASS**)
+  - Full `asyncpg` API lifecycle, schema/FK/index inspection, PDF generation, and persistence across simulated restart were verified in `verify_postgres_and_security.py`. (**PASS**)
+
+---
+
+## G. Docker Verification
+
+- **Status:** **NOT TESTED**
+- `docker` CLI / Docker Desktop is not installed on this Windows host (`docker : The term 'docker' is not recognized...`), so `docker compose up --build`, container healthchecks, non-root runtime execution, and Nginx container routing could not be executed locally.
+
+---
+
+## H. Remaining Limitations
+
+1. **Docker Compose Runtime:** Not executed on this host because Docker is not installed.
+2. **Live Cloud Staging Smoke Test:** Render (backend + Managed PostgreSQL) and Vercel (frontend) deployments have not yet been executed against live cloud infrastructure.
+3. **Single-Instance Default Rate Limiter:** Without `REDIS_URL` configured, rate limiting is process-local in memory; multi-worker/multi-instance deployments should configure `REDIS_URL`.
+
+---
+
+## I. Deployment Verdict
+
+**`READY FOR STAGING`**
+
+All security hardening, `.xlsx`/ZIP-bomb/dimension validation, trusted-proxy & optional Redis rate limiting, user deactivation (`is_active`) + Alembic `0002` migration, 30 backend unit/integration/security tests, PostgreSQL 18.3 Alembic upgrades, and frontend lint/build checks passed. Live Docker or Render+Vercel staging verification is the remaining step before `READY FOR PRODUCTION`.

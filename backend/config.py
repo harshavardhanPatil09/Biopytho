@@ -57,6 +57,12 @@ class Settings(BaseSettings):
     CORS_ORIGINS: str = "http://localhost:5173,http://127.0.0.1:5173,http://localhost:3000,http://127.0.0.1:3000"
     MAX_UPLOAD_SIZE_MB: int = 5
     AUTH_RATE_LIMIT_PER_MINUTE: int = 15
+    TRUSTED_PROXIES: str = ""
+    REDIS_URL: str = ""
+
+    @property
+    def trusted_proxies_list(self) -> List[str]:
+        return [p.strip() for p in self.TRUSTED_PROXIES.split(",") if p.strip()]
 
     @property
     def is_production(self) -> bool:

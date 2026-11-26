@@ -1,8 +1,11 @@
 import axios from "axios";
 
-const resolvedBaseUrl =
-  import.meta.env.VITE_API_URL?.trim() ||
-  (import.meta.env.DEV ? "http://localhost:8000/api" : "/api");
+const envApiUrl = import.meta.env.VITE_API_URL?.trim();
+if (import.meta.env.PROD && !envApiUrl) {
+  throw new Error("VITE_API_URL must be configured for production builds.");
+}
+
+const resolvedBaseUrl = envApiUrl || "http://localhost:8000/api";
 
 const api = axios.create({
   baseURL: resolvedBaseUrl,

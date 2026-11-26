@@ -208,8 +208,11 @@ All routes except `/api/auth/login`, `/api/auth/register`, and `/api/hello` requ
 | Method | Endpoint | Description |
 |---|---|---|
 | `POST` | `/api/auth/register` | Register a new `RESEARCHER` account (min 8-char password) |
-| `POST` | `/api/auth/login` | Authenticate user and return HS256 JWT access token |
-| `GET` | `/api/auth/me` | Return current authenticated user profile and role |
+| `POST` | `/api/auth/login` | Authenticate active user and return HS256 JWT access token |
+| `GET` | `/api/auth/me` | Return current authenticated user profile, role, and `is_active` |
+| `GET` | `/api/auth/users` | **Admin only:** list accounts without exposing password hashes |
+| `PATCH` | `/api/auth/users/{user_id}/deactivate` | **Admin only:** deactivate user account (protects final active admin) |
+| `PATCH` | `/api/auth/users/{user_id}/activate` | **Admin only:** reactivate a deactivated user account |
 
 ### Batch, Trial, Excel & Chemical Management (`/api/batches`)
 | Method | Endpoint | Description |
@@ -223,7 +226,7 @@ All routes except `/api/auth/login`, `/api/auth/register`, and `/api/hello` requ
 | `POST` | `/api/batches/trials` | Add a single trial observation |
 | `PUT` | `/api/batches/trials/{trial_id}` | Update an existing trial observation |
 | `DELETE` | `/api/batches/trials/{trial_id}` | Delete a trial observation |
-| `POST` | `/api/batches/{batch_id}/upload-excel` | Validate & bulk-import `.xlsx`/`.xls` trial sheet (max 5 MB) |
+| `POST` | `/api/batches/{batch_id}/upload-excel` | Validate & bulk-import `.xlsx` trial sheet (max 5 MB, ZIP-bomb & dimension guarded) |
 | `POST` | `/api/batches/chemical` | Create or update chemical & pathogen analysis for a batch |
 | `GET` | `/api/batches/{batch_id}/chemical` | Retrieve chemical analysis for a batch |
 

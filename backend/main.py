@@ -7,7 +7,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.middleware.base import BaseHTTPMiddleware
 from config import settings
-from database import run_migrations, get_db
+from database import run_migrations, get_db, engine
 from routers import auth, batches, analysis
 
 logging.basicConfig(
@@ -30,9 +30,14 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     settings.validate_startup()
-    await run_migrations()
+    if not settings.is_production:
+        await run_migrations()
     logger.info("BioPhyto API started (environment=%s).", settings.ENVIRONMENT)
-    yield
+    try:
+        yield
+    finally:
+        await engine.dispose()
+        logger.info("BioPhyto API database connections disposed.")
 
 
 app = FastAPI(

@@ -14,6 +14,7 @@ class User(Base):
     username = Column(String, unique=True, nullable=False, index=True)
     hashed_password = Column(String, nullable=False)
     role = Column(String, default="RESEARCHER", nullable=False)
+    is_active = Column(Boolean, default=True, nullable=False)
     batches = relationship("Batch", back_populates="owner")
 
 

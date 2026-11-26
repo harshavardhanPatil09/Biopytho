@@ -1,16 +1,22 @@
 from io import BytesIO
+import zipfile
 from typing import Optional
+import openpyxl
 import pandas as pd
 
-ALLOWED_EXTENSIONS = (".xlsx", ".xls")
+ALLOWED_EXTENSIONS = (".xlsx",)
 ALLOWED_MIME_TYPES = {
     "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-    "application/vnd.ms-excel",
     "application/octet-stream",
     "",
 }
 XLSX_MAGIC = b"PK\x03\x04"
-XLS_MAGIC = b"\xd0\xcf\x11\xe0"
+
+MAX_ZIP_ENTRIES = 200
+MAX_DECOMPRESSED_BYTES = 25 * 1024 * 1024  # 25 MB
+MAX_COMPRESSION_RATIO = 100.0
+MAX_WORKSHEET_ROWS = 5000
+MAX_WORKSHEET_COLUMNS = 50
 
 
 def validate_excel_signature(file_bytes: bytes, filename: Optional[str] = None) -> None:
@@ -18,19 +24,66 @@ def validate_excel_signature(file_bytes: bytes, filename: Optional[str] = None) 
         raise ValueError("Uploaded Excel file is empty or corrupted.")
     header = file_bytes[:4]
     lower_name = (filename or "").lower()
-    if lower_name.endswith(".xlsx") and header != XLSX_MAGIC:
+    if lower_name.endswith(".xls"):
+        raise ValueError("Legacy .xls files are not supported. Please convert and upload an .xlsx workbook.")
+    if header != XLSX_MAGIC:
         raise ValueError("File content does not match a valid .xlsx Excel workbook.")
-    if lower_name.endswith(".xls") and header != XLS_MAGIC:
-        raise ValueError("File content does not match a valid .xls Excel workbook.")
-    if header not in (XLSX_MAGIC, XLS_MAGIC):
-        raise ValueError("Unsupported file signature. Please upload a valid .xlsx or .xls Excel file.")
+
+
+def validate_xlsx_archive_and_dimensions(file_bytes: bytes) -> None:
+    """Validate OOXML ZIP structure, protect against ZIP bombs, and bound worksheet dimensions."""
+    try:
+        with zipfile.ZipFile(BytesIO(file_bytes), "r") as zf:
+            infos = zf.infolist()
+            if len(infos) == 0:
+                raise ValueError("Uploaded .xlsx archive is empty.")
+            if len(infos) > MAX_ZIP_ENTRIES:
+                raise ValueError(f"Workbook contains too many archive entries (max {MAX_ZIP_ENTRIES}).")
+
+            names = set(zf.namelist())
+            if "[Content_Types].xml" not in names or not any(n.startswith("xl/workbook") for n in names):
+                raise ValueError("Archive is not a valid .xlsx Excel workbook.")
+
+            total_uncompressed = 0
+            for info in infos:
+                if info.file_size < 0 or info.compress_size < 0:
+                    raise ValueError("Malformed ZIP entry sizes in .xlsx workbook.")
+                total_uncompressed += info.file_size
+                if total_uncompressed > MAX_DECOMPRESSED_BYTES:
+                    raise ValueError("Decompressed .xlsx workbook exceeds the 25 MB safety limit.")
+                if info.compress_size > 0 and info.file_size > 1024 * 1024:
+                    ratio = info.file_size / info.compress_size
+                    if ratio > MAX_COMPRESSION_RATIO:
+                        raise ValueError("Suspicious compression ratio detected in .xlsx workbook.")
+    except zipfile.BadZipFile:
+        raise ValueError("Malformed or corrupted .xlsx ZIP archive.")
+
+    wb = None
+    try:
+        wb = openpyxl.load_workbook(BytesIO(file_bytes), read_only=True, data_only=True)
+        if not wb.sheetnames:
+            raise ValueError("Excel workbook contains no worksheets.")
+        ws = wb[wb.sheetnames[0]]
+        max_row = ws.max_row or 0
+        max_col = ws.max_column or 0
+        if max_row > MAX_WORKSHEET_ROWS:
+            raise ValueError(f"Worksheet exceeds maximum allowed {MAX_WORKSHEET_ROWS} rows (found {max_row}).")
+        if max_col > MAX_WORKSHEET_COLUMNS:
+            raise ValueError(f"Worksheet exceeds maximum allowed {MAX_WORKSHEET_COLUMNS} columns (found {max_col}).")
+    except ValueError:
+        raise
+    except Exception:
+        raise ValueError("Malformed or unreadable .xlsx workbook.")
+    finally:
+        if wb is not None:
+            wb.close()
 
 
 def validate_upload_metadata(filename: Optional[str], content_type: Optional[str], size_bytes: int, max_bytes: int) -> None:
     if not filename or not filename.lower().endswith(ALLOWED_EXTENSIONS):
-        raise ValueError("Invalid file type. Only .xlsx and .xls Excel files are supported.")
+        raise ValueError("Invalid file type. Only .xlsx Excel workbooks are supported.")
     if content_type and content_type.lower() not in ALLOWED_MIME_TYPES:
-        raise ValueError(f"Unsupported MIME type '{content_type}'. Please upload a valid Excel spreadsheet.")
+        raise ValueError(f"Unsupported MIME type '{content_type}'. Please upload a valid .xlsx Excel workbook.")
     if size_bytes == 0:
         raise ValueError("Uploaded file is empty.")
     if size_bytes > max_bytes:
@@ -40,14 +93,16 @@ def validate_upload_metadata(filename: Optional[str], content_type: Optional[str
 
 def parse_excel(file_bytes: bytes) -> list[dict]:
     """
-    Parse and strictly validate an Excel spreadsheet of trial observations.
-    Rejects missing required columns, blank/NaN required values, negative measurements,
-    impossible germ_count > seeds_total, and duplicate (day, treatment, replicate) rows.
+    Parse and strictly validate an .xlsx spreadsheet of trial observations.
+    Rejects non-.xlsx files, ZIP bombs, excessive dimensions, missing required columns,
+    blank/NaN required values, negative measurements, impossible germ_count > seeds_total,
+    and duplicate (day, treatment, replicate) rows.
     """
     if not file_bytes:
         raise ValueError("Uploaded Excel file is empty.")
 
     validate_excel_signature(file_bytes)
+    validate_xlsx_archive_and_dimensions(file_bytes)
 
     try:
         df = pd.read_excel(BytesIO(file_bytes), engine="openpyxl")

@@ -10,7 +10,7 @@ import getpass
 import os
 import sys
 from sqlalchemy import select
-from database import async_session, engine, run_migrations
+from database import async_session, engine
 from models import User
 from auth import hash_password
 
@@ -22,7 +22,6 @@ def _validate_password(password: str) -> None:
 
 async def provision_admin(username: str, password: str) -> None:
     _validate_password(password)
-    await run_migrations()
 
     async with async_session() as db:
         result = await db.execute(select(User).where(User.username == username))
@@ -30,9 +29,10 @@ async def provision_admin(username: str, password: str) -> None:
         if user:
             user.hashed_password = hash_password(password)
             user.role = "ADMIN"
-            print(f"Updated existing user '{username}' with ADMIN role.")
+            user.is_active = True
+            print(f"Updated existing user '{username}' with active ADMIN role.")
         else:
-            user = User(username=username, hashed_password=hash_password(password), role="ADMIN")
+            user = User(username=username, hashed_password=hash_password(password), role="ADMIN", is_active=True)
             db.add(user)
             print(f"Created new ADMIN user '{username}'.")
         await db.commit()

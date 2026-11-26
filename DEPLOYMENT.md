@@ -17,6 +17,8 @@ This guide covers deploying BioPhyto to **Vercel (Frontend)**, **Render (Backend
 | `ACCESS_TOKEN_EXPIRE_MINUTES` | No | `60` (default) |
 | `MAX_UPLOAD_SIZE_MB` | No | `5` (default) |
 | `AUTH_RATE_LIMIT_PER_MINUTE` | No | `15` (default per client IP) |
+| `TRUSTED_PROXIES` | No | Comma-separated proxy IPs/CIDRs allowed to supply `X-Forwarded-For` (e.g. `127.0.0.1,10.0.0.0/8,172.16.0.0/12` on Render) |
+| `REDIS_URL` | No | Optional Redis connection URL for distributed rate limiting across multiple workers/instances (defaults to process-local in-memory limiter if omitted) |
 
 ### Frontend (Vercel / Docker Build Arg)
 | Variable | Required | Example / Notes |
@@ -108,4 +110,7 @@ ADMIN_USERNAME="admin@your-org.com" python create_admin.py
    ```bash
    docker compose ps
    ```
-   PostgreSQL data is persisted in the `pgdata` named volume and is not exposed publicly.
+## 8. Backup & Recovery Considerations
+
+- **Managed PostgreSQL (Render / Neon / RDS):** Enable automated daily snapshots / Point-in-Time Recovery (PITR) on your managed PostgreSQL plan. Before applying new Alembic migrations in production, take a manual snapshot and verify `alembic current` before running `alembic upgrade head`.
+- **Docker Compose:** Persistent PostgreSQL data lives in the `pgdata` named volume. Back up with `docker compose exec db pg_dump -U biophyto biophyto > backup.sql` and restore with `psql`.

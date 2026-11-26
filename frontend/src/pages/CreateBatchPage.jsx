@@ -66,8 +66,8 @@ export default function CreateBatchPage() {
   const handleFileSelect = (file) => {
     if (!file) return;
     const name = file.name.toLowerCase();
-    if (!name.endsWith('.xlsx') && !name.endsWith('.xls')) {
-      setError('Only .xlsx or .xls Excel files are supported.');
+    if (!name.endsWith('.xlsx')) {
+      setError('Only .xlsx Excel workbooks are supported.');
       return;
     }
     setError('');
@@ -103,7 +103,7 @@ export default function CreateBatchPage() {
           <div className="flex items-start justify-between">
             <div>
               <h2 className="text-[16px] font-medium text-[#1F2419]">Excel import</h2>
-              <p className="text-[12px] font-mono text-[#737E6D] mt-0.5">.xlsx / .xls · Max 5 MB</p>
+              <p className="text-[12px] font-mono text-[#737E6D] mt-0.5">.xlsx · Max 5 MB</p>
             </div>
             <Upload size={18} strokeWidth={1.5} className="text-[#737E6D]" />
           </div>
@@ -111,7 +111,7 @@ export default function CreateBatchPage() {
           <input
             ref={fileInputRef}
             type="file"
-            accept=".xlsx,.xls"
+            accept=".xlsx"
             className="hidden"
             onChange={(e) => handleFileSelect(e.target.files?.[0])}
           />
