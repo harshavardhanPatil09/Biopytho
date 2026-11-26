@@ -55,9 +55,13 @@ app.add_middleware(
     allow_origins=settings.cors_origins_list,
     allow_credentials=True,
     allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-    allow_headers=["Authorization", "Content-Type", "Accept", "ngrok-skip-browser-warning"],
+    allow_headers=[
+        "Authorization",
+        "Content-Type",
+        "Accept",
+        "ngrok-skip-browser-warning",
+    ],
 )
-
 
 @app.exception_handler(Exception)
 async def unhandled_exception_handler(request: Request, exc: Exception):
